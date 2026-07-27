@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+# pvpn - headless-friendly wrapper around `protonvpn`
+#
+# Reason: on this KDE-Plasma box the session bus's `org.freedesktop.secrets`
+# is owned by ksecretd, which pops a GUI dialog to create the default wallet.
+# Over SSH we can't answer that dialog and `protonvpn` hangs.
+#
+# This wrapper spawns a private D-Bus session, starts gnome-keyring-daemon
+# inside it (unlocked non-interactively from ~/.config/pvpn/keyring.pass),
+# and runs `protonvpn` against that. gnome-keyring persists its data in
+# ~/.local/share/keyrings/ so the login session survives across invocations.
+
+set -euo pipefail
+
+PASS_FILE="${HOME}/.config/pvpn/keyring.pass"
+if [[ ! -s "$PASS_FILE" ]]; then
+    echo "pvpn: missing $PASS_FILE (create it with your chosen keyring password)" >&2
+    exit 1
+fi
+
+if ! command -v dbus-run-session >/dev/null || ! command -v gnome-keyring-daemon >/dev/null; then
+    echo "pvpn: dbus-run-session and gnome-keyring-daemon are required" >&2
+    exit 1
+fi
+
+# Everything inside the private session bus:
+exec dbus-run-session -- bash -c '
+    set -e
+    # Unlock (or create) the login keyring using the stored password.
+    # --unlock reads exactly one line from stdin.
+    eval "$(gnome-keyring-daemon --unlock --components=secrets < "'"$PASS_FILE"'" 2>/dev/null)"
+    # Start it (registers org.freedesktop.secrets on this session bus).
+    eval "$(gnome-keyring-daemon --start  --components=secrets 2>/dev/null)"
+    export GNOME_KEYRING_CONTROL GNOME_KEYRING_PID SSH_AUTH_SOCK
+    exec protonvpn "$@"
+' -- "$@"

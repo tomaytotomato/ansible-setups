@@ -17,6 +17,7 @@
     - { role: vlc, tags: [system, apps] }
     - { role: enpass, tags: [system, apps] }
     - { role: hblock, tags: [system, privacy] }
+    - { role: protonvpn, tags: [system, apps, vpn] }
     - { role: yakuake, tags: [system, apps] }
     - { role: jetbrains, tags: [system, apps] }
     - { role: nodejs, tags: [user, nodejs] }

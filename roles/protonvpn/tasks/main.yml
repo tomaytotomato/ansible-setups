@@ -1,0 +1,115 @@
+---
+# Install Proton VPN CLI following the official instructions:
+# https://protonvpn.com/support/cli-debian-ubuntu
+#
+# See roles/protonvpn/README.md for the ksecretd headache this role sidesteps.
+
+- name: Download Proton VPN release .deb
+  become: true
+  ansible.builtin.get_url:
+    url: "https://repo.protonvpn.com/debian/dists/stable/main/binary-all/protonvpn-stable-release_{{ protonvpn_release_deb_version }}_all.deb"
+    dest: "/var/cache/apt/archives/protonvpn-stable-release_{{ protonvpn_release_deb_version }}_all.deb"
+    checksum: "sha256:{{ protonvpn_release_deb_sha256 }}"
+    mode: '0644'
+
+- name: Install Proton VPN repo package
+  become: true
+  ansible.builtin.apt:
+    deb: "/var/cache/apt/archives/protonvpn-stable-release_{{ protonvpn_release_deb_version }}_all.deb"
+
+- name: Install proton-vpn-cli
+  become: true
+  ansible.builtin.apt:
+    name: proton-vpn-cli
+    state: present
+    update_cache: true
+
+# ---------------------------------------------------------------------------
+# Neutralise ksecretd's claim on org.freedesktop.secrets.
+#
+# Background: kwallet6 ships /usr/share/dbus-1/services/org.kde.secretservicecompat.service
+# which D-Bus-activates ksecretd. ksecretd then registers org.freedesktop.secrets
+# and requires a GUI dialog to create its default wallet on first use -- fatal
+# for `protonvpn signin` over SSH. Diverting the .service file stops that name
+# from resolving to ksecretd; org.freedesktop.secrets then falls through to
+# gnome-keyring-daemon (already the Exec= in the freedesktop-owned .service),
+# which can be initialised headlessly. KWallet itself is untouched: KDE apps
+# that talk to org.kde.kwalletd6 directly keep working.
+#
+# Uses dpkg-divert so the change survives kwallet6 upgrades.
+# ---------------------------------------------------------------------------
+- name: Divert org.kde.secretservicecompat.service
+  become: true
+  ansible.builtin.command:
+    cmd: >
+      dpkg-divert --local --rename
+      --divert /usr/share/dbus-1/services/org.kde.secretservicecompat.service.disabled
+      --add /usr/share/dbus-1/services/org.kde.secretservicecompat.service
+  args:
+    creates: /usr/share/dbus-1/services/org.kde.secretservicecompat.service.disabled
+  when: protonvpn_disable_ksecretd_compat
+
+# ---------------------------------------------------------------------------
+# PAM integration: unlock gnome-keyring on password login so graphical and
+# password-SSH sessions get org.freedesktop.secrets ready to use without the
+# wrapper. Harmless if kwallet is also unlocked via pam_kwallet_init.
+# ---------------------------------------------------------------------------
+- name: Ensure libpam-gnome-keyring is installed
+  become: true
+  ansible.builtin.apt:
+    name: libpam-gnome-keyring
+    state: present
+
+- name: Enable pam_gnome_keyring auth in /etc/pam.d/sshd
+  become: true
+  ansible.builtin.lineinfile:
+    path: /etc/pam.d/sshd
+    insertafter: '^@include common-auth'
+    line: 'auth    optional        pam_gnome_keyring.so'
+    state: present
+
+- name: Enable pam_gnome_keyring session in /etc/pam.d/sshd
+  become: true
+  ansible.builtin.lineinfile:
+    path: /etc/pam.d/sshd
+    insertafter: '^@include common-session'
+    line: 'session optional        pam_gnome_keyring.so auto_start'
+    state: present
+
+# ---------------------------------------------------------------------------
+# Headless wrapper for SSH-key logins (where PAM never sees a password and so
+# can't unlock the keyring). Spawns a private dbus session with a
+# gnome-keyring-daemon unlocked from ~/.config/pvpn/keyring.pass, then execs
+# `protonvpn` inside it. Persistent: gnome-keyring data lives in
+# ~/.local/share/keyrings/ across invocations.
+# ---------------------------------------------------------------------------
+- name: Ensure ~/bin exists
+  ansible.builtin.file:
+    path: "{{ ansible_user_dir }}/bin"
+    state: directory
+    mode: '0755'
+  when: protonvpn_deploy_wrapper
+
+- name: Deploy pvpn wrapper
+  ansible.builtin.copy:
+    src: pvpn
+    dest: "{{ ansible_user_dir }}/bin/pvpn"
+    mode: '0755'
+  when: protonvpn_deploy_wrapper
+
+- name: Ensure ~/.config/pvpn exists
+  ansible.builtin.file:
+    path: "{{ ansible_user_dir }}/.config/pvpn"
+    state: directory
+    mode: '0700'
+  when: protonvpn_deploy_wrapper
+
+- name: Deploy pvpn keyring password
+  ansible.builtin.copy:
+    content: "{{ protonvpn_keyring_password }}"
+    dest: "{{ ansible_user_dir }}/.config/pvpn/keyring.pass"
+    mode: '0600'
+  when:
+    - protonvpn_deploy_wrapper
+    - protonvpn_keyring_password | length > 0
+  no_log: true

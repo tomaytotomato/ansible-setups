@@ -1,0 +1,27 @@
+---
+# Version and checksum from https://protonvpn.com/support/cli-debian-ubuntu
+# Bump both together when Proton publishes a new release.
+protonvpn_release_deb_version: "1.0.8"
+protonvpn_release_deb_sha256: "0b14e71586b22e498eb20926c48c7b434b751149b1f2af9902ef1cfe6b03e180"
+
+# Deploy the ~/bin/pvpn wrapper for headless / SSH-key-based access.
+# Keep true unless the box has no non-graphical login use case.
+protonvpn_deploy_wrapper: true
+
+# Neutralise ksecretd's grab on org.freedesktop.secrets so that
+# gnome-keyring-daemon auto-activates instead. This is what makes
+# `protonvpn signin` work over SSH on a fresh Kubuntu install.
+# KWallet continues to work for native KDE apps that use it directly.
+protonvpn_disable_ksecretd_compat: true
+
+# Password used to encrypt the local gnome-keyring the wrapper unlocks.
+# NOT a Proton credential -- it's just for the on-disk keyring file at
+# ~/.local/share/keyrings/login.keyring.
+#
+# Override in an ansible-vault file, e.g. inventory/group_vars/all/vault.yml:
+#   protonvpn_keyring_password: "somethingLongAndUnique"
+# and reference the play with --ask-vault-pass or a vault password file.
+#
+# Left empty by default: the keyring.pass file will simply not be
+# deployed, and you'll need to create it manually (see README).
+protonvpn_keyring_password: ""
