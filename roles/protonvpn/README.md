@@ -15,20 +15,31 @@ output.
 
 This role:
 
-1. Installs `proton-vpn-cli` from the Proton APT repo, checksum-verified per
-   <https://protonvpn.com/support/cli-debian-ubuntu>.
-2. `dpkg-divert`s `/usr/share/dbus-1/services/org.kde.secretservicecompat.service`
+1. Installs `proton-vpn-cli` **and all the connection backend packages**
+   from the Proton APT repo (`python3-proton-vpn-network-manager*`,
+   `*-killswitch-*`, `*-connection`, etc). On Ubuntu 26.04 these are not
+   pulled in by `proton-vpn-cli`'s Depends: automatically -- installing
+   only `proton-vpn-cli` gives you a CLI that logs in fine but fails
+   `connect` with a swallowed "An unexpected error occurred".
+2. Installs a **polkit rule** granting the `netdev` group full
+   NetworkManager access regardless of session locality, and adds the
+   invoking user to `netdev`. Without this, `protonvpn connect` over
+   SSH fails with `nm-settings-error-quark: Insufficient privileges`
+   when the WireGuard kill-switch tries to create its NM connection
+   (the default polkit rule requires `subject.local && subject.active`,
+   which SSH sessions don't satisfy).
+3. `dpkg-divert`s `/usr/share/dbus-1/services/org.kde.secretservicecompat.service`
    so that ksecretd stops hijacking `org.freedesktop.secrets`. The name then
    falls through to its official owner, `gnome-keyring-daemon`, which
    supports headless initialisation. Native KDE apps that talk to
    `org.kde.kwalletd6` directly are unaffected.
-3. Adds `pam_gnome_keyring.so` to `/etc/pam.d/sshd` so that password-based
+4. Adds `pam_gnome_keyring.so` to `/etc/pam.d/sshd` so that password-based
    SSH logins unlock the gnome-keyring automatically.
-4. Deploys `~/bin/pvpn`, a wrapper that spawns a private D-Bus session with
+5. Deploys `~/bin/pvpn`, a wrapper that spawns a private D-Bus session with
    its own gnome-keyring-daemon (unlocked non-interactively from
-   `~/.config/pvpn/keyring.pass`) and then execs `protonvpn`. This is what
-   makes SSH-key-based sessions work, since PAM never sees a password to
-   unlock the keyring on their behalf.
+   `~/.config/pvpn/keyring.pass`), then execs `protonvpn` via `sg netdev -c`
+   so the process has the `netdev` group active even in login shells that
+   haven't picked it up yet.
 
 ## Usage
 
@@ -74,15 +85,21 @@ After the role has run and the keyring password file exists:
 
 ```bash
 pvpn signin your.email@example.com   # once, prompts for Proton password + 2FA
-pvpn connect                          # fastest server
-pvpn connect --country US
+pvpn connect --country NL --p2p       # Netherlands, P2P-optimised server
 pvpn status
 pvpn disconnect
 ```
 
-Always use `pvpn` rather than `protonvpn` directly on this box; the bare
-command will still hang under an SSH-key login for exactly the reasons
-described above.
+Suggested defaults for a torrent-friendly setup:
+
+```bash
+pvpn config set kill-switch standard         # block traffic if VPN drops
+pvpn config set port-forwarding on           # required for good seeding
+pvpn config set netshield malware-ads-trackers
+```
+
+Proton's CLI has no persistent "default country" setting, so pass
+`--country NL --p2p` on every `connect` (or add a shell alias).
 
 ## Bumping the release version
 
@@ -101,6 +118,8 @@ When Proton publishes a new stable release deb:
 sudo apt autoremove proton-vpn-cli
 sudo apt purge protonvpn-stable-release
 sudo dpkg-divert --remove --rename /usr/share/dbus-1/services/org.kde.secretservicecompat.service
+sudo rm -f /etc/polkit-1/rules.d/50-protonvpn-nm.rules
+sudo systemctl reload polkit
 rm -f ~/bin/pvpn ~/.config/pvpn/keyring.pass
 ```
 

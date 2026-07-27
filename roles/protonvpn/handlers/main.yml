@@ -1,0 +1,6 @@
+---
+- name: Reload polkit
+  become: true
+  ansible.builtin.systemd:
+    name: polkit
+    state: reloaded

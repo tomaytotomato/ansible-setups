@@ -10,6 +10,12 @@
 # and runs `protonvpn` against that. gnome-keyring persists its data in
 # ~/.local/share/keyrings/ so the login session survives across invocations.
 
+# This wrapper also invokes protonvpn via `sg netdev` so the process has
+# the `netdev` supplementary group even in login shells where the group
+# hasn't been picked up yet. The polkit rule at
+# /etc/polkit-1/rules.d/50-protonvpn-nm.rules grants NetworkManager
+# permissions to netdev members from non-local (SSH) sessions.
+
 set -euo pipefail
 
 PASS_FILE="${HOME}/.config/pvpn/keyring.pass"
@@ -23,14 +29,11 @@ if ! command -v dbus-run-session >/dev/null || ! command -v gnome-keyring-daemon
     exit 1
 fi
 
-# Everything inside the private session bus:
-exec dbus-run-session -- bash -c '
+# Everything inside the private session bus, with netdev group active:
+exec sg netdev -c "dbus-run-session -- bash -c '
     set -e
-    # Unlock (or create) the login keyring using the stored password.
-    # --unlock reads exactly one line from stdin.
-    eval "$(gnome-keyring-daemon --unlock --components=secrets < "'"$PASS_FILE"'" 2>/dev/null)"
-    # Start it (registers org.freedesktop.secrets on this session bus).
-    eval "$(gnome-keyring-daemon --start  --components=secrets 2>/dev/null)"
+    eval \"\$(gnome-keyring-daemon --unlock --components=secrets < \"$PASS_FILE\" 2>/dev/null)\"
+    eval \"\$(gnome-keyring-daemon --start  --components=secrets 2>/dev/null)\"
     export GNOME_KEYRING_CONTROL GNOME_KEYRING_PID SSH_AUTH_SOCK
-    exec protonvpn "$@"
-' -- "$@"
+    exec protonvpn \"\$@\"
+' -- $(printf ' %q' "$@")"

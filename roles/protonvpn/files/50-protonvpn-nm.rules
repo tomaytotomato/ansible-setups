@@ -1,0 +1,12 @@
+// Allow members of the netdev group to manage NetworkManager connections
+// (including creating VPN / kill-switch profiles) from non-local sessions
+// such as SSH. Without this rule the default polkit policy requires
+// `subject.local && subject.active`, which SSH sessions do not satisfy,
+// and `protonvpn connect` fails with:
+//   nm-settings-error-quark: Insufficient privileges (1)
+polkit.addRule(function(action, subject) {
+    if (action.id.indexOf("org.freedesktop.NetworkManager.") === 0 &&
+        subject.isInGroup("netdev")) {
+        return polkit.Result.YES;
+    }
+});
