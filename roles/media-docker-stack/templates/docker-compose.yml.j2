@@ -1,0 +1,96 @@
+---
+version: "{{ docker_compose_version }}"
+
+services:
+  # Indexer Manager - Central hub for trackers
+  prowlarr:
+    image: lscr.io/linuxserver/prowlarr:{{ lsio_tag }}
+    container_name: prowlarr
+    environment:
+      - PUID={{ media_uid }}
+      - PGID={{ media_gid }}
+      - TZ={{ server_timezone }}
+    volumes:
+      - {{ docker_compose_path }}/prowlarr:/config
+    ports:
+      - {{ prowlarr_port }}:9696
+    restart: unless-stopped
+
+  # TV Show Automation
+  sonarr:
+    image: lscr.io/linuxserver/sonarr:{{ lsio_tag }}
+    container_name: sonarr
+    environment:
+      - PUID={{ media_uid }}
+      - PGID={{ media_gid }}
+      - TZ={{ server_timezone }}
+    volumes:
+      - {{ docker_compose_path }}/sonarr:/config
+      - {{ media_base_path }}/tv:/tv
+      - {{ media_base_path }}/downloads:/downloads
+    ports:
+      - {{ sonarr_port }}:8989
+    restart: unless-stopped
+
+  # Movie Automation
+  radarr:
+    image: lscr.io/linuxserver/radarr:{{ lsio_tag }}
+    container_name: radarr
+    environment:
+      - PUID={{ media_uid }}
+      - PGID={{ media_gid }}
+      - TZ={{ server_timezone }}
+    volumes:
+      - {{ docker_compose_path }}/radarr:/config
+      - {{ media_base_path }}/movies:/movies
+      - {{ media_base_path }}/downloads:/downloads
+    ports:
+      - {{ radarr_port }}:7878
+    restart: unless-stopped
+
+  # Torrent Client
+  qbittorrent:
+    image: lscr.io/linuxserver/qbittorrent:{{ lsio_tag }}
+    container_name: qbittorrent
+    environment:
+      - PUID={{ media_uid }}
+      - PGID={{ media_gid }}
+      - TZ={{ server_timezone }}
+      - WEBUI_PORT={{ qbittorrent_port }}
+    volumes:
+      - {{ docker_compose_path }}/qbittorrent:/config
+      - {{ media_base_path }}/downloads:/downloads
+    ports:
+      - {{ qbittorrent_port }}:{{ qbittorrent_port }}
+      - {{ qbittorrent_connection_port }}:6881
+      - {{ qbittorrent_connection_port }}:6881/udp
+    restart: unless-stopped
+
+  # Subtitle Automation
+  bazarr:
+    image: lscr.io/linuxserver/bazarr:{{ lsio_tag }}
+    container_name: bazarr
+    environment:
+      - PUID={{ media_uid }}
+      - PGID={{ media_gid }}
+      - TZ={{ server_timezone }}
+    volumes:
+      - {{ docker_compose_path }}/bazarr:/config
+      - {{ media_base_path }}/movies:/movies
+      - {{ media_base_path }}/tv:/tv
+    ports:
+      - {{ bazarr_port }}:6767
+    restart: unless-stopped
+
+  # Media Request Management (Jellyfin integration)
+  jellyseerr:
+    image: fallenbagel/jellyseerr:{{ lsio_tag }}
+    container_name: jellyseerr
+    environment:
+      - LOG_LEVEL=info
+      - TZ={{ server_timezone }}
+    volumes:
+      - {{ docker_compose_path }}/jellyseerr:/app/config
+    ports:
+      - {{ jellyseerr_port }}:5055
+    restart: unless-stopped

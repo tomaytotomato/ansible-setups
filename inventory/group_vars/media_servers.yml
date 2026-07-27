@@ -1,0 +1,51 @@
+---
+# Media Server Variables (applies to all hosts in media_servers group)
+
+# Media storage
+media_base_path: "{{ ansible_env.HOME }}/media"  # Change to /mnt/media when external storage added
+media_user: "{{ ansible_user_id }}"
+media_uid: 1000
+media_gid: 1000
+
+# Timezone
+server_timezone: Europe/London
+
+# Docker configuration
+docker_user: "{{ ansible_user_id }}"
+docker_compose_version: "3.8"
+docker_compose_path: "{{ ansible_env.HOME }}/docker-apps"
+
+# Jellyfin (native install - already running)
+jellyfin_enable_gpu: true  # Intel QuickSync support
+
+# Media automation ports
+prowlarr_port: 9696
+sonarr_port: 8989
+radarr_port: 7878
+bazarr_port: 6767
+jellyseerr_port: 5055
+qbittorrent_port: 8080
+
+# Privacy tools
+pihole_enabled: true
+pihole_webui_port: 8053
+# pihole_password: "{{ vault_pihole_password }}"  # TODO: Use ansible-vault
+pihole_password: "changeme"  # CHANGE THIS!
+
+fail2ban_enabled: true
+wireguard_enabled: false  # Enable when ready to configure
+
+# Monitoring
+portainer_enabled: true
+portainer_port: 9000
+uptime_kuma_enabled: false  # Optional
+
+# Download client configuration
+qbittorrent_vpn_enabled: false  # Set to true and configure VPN for privacy
+qbittorrent_webui_user: admin
+# qbittorrent_webui_password: "{{ vault_qbittorrent_password }}"
+qbittorrent_webui_password: "adminadmin"  # CHANGE THIS!
+
+# Swap configuration
+swap_file_size_mb: 8192  # 8GB
+swap_file_path: /swapfile

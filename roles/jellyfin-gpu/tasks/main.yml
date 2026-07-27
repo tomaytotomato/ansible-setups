@@ -1,0 +1,210 @@
+---
+# Hardware-aware GPU acceleration for Jellyfin
+
+- name: Detect GPU hardware
+  become: true
+  ansible.builtin.shell: |
+    if lspci | grep -i 'VGA.*NVIDIA\|3D.*NVIDIA'; then
+      echo "nvidia"
+    elif lspci | grep -i 'VGA.*AMD\|3D.*AMD'; then
+      echo "amd"
+    elif lspci | grep -i 'VGA.*Intel\|3D.*Intel'; then
+      echo "intel"
+    else
+      echo "none"
+    fi
+  register: detected_gpu
+  changed_when: false
+  when: gpu_type == "auto"
+
+- name: Set GPU type based on detection
+  ansible.builtin.set_fact:
+    gpu_type: "{{ detected_gpu.stdout | default('none') }}"
+  when: gpu_type == "auto"
+
+- name: Display detected GPU
+  ansible.builtin.debug:
+    msg: "Detected GPU type: {{ gpu_type }}"
+
+# Intel QuickSync Configuration
+- name: Configure Intel QuickSync (integrated graphics)
+  when: gpu_type == "intel" and intel_quicksync_enabled
+  block:
+    - name: Check if jellyfin user exists
+      ansible.builtin.getent:
+        database: passwd
+        key: jellyfin
+      register: jellyfin_user
+      failed_when: false
+
+    - name: Check if render group exists
+      ansible.builtin.getent:
+        database: group
+        key: render
+      register: render_group
+      failed_when: false
+
+    - name: Add jellyfin user to render group for Intel GPU access
+      become: true
+      ansible.builtin.user:
+        name: jellyfin
+        groups: render
+        append: true
+      when: 
+        - jellyfin_user.ansible_facts.getent_passwd is defined
+        - render_group.ansible_facts.getent_group is defined
+      notify: Restart jellyfin
+
+    - name: Add jellyfin user to video group
+      become: true
+      ansible.builtin.user:
+        name: jellyfin
+        groups: video
+        append: true
+      when: jellyfin_user.ansible_facts.getent_passwd is defined
+      notify: Restart jellyfin
+
+    - name: Display Intel QuickSync status
+      ansible.builtin.debug:
+        msg:
+          - "Intel QuickSync GPU configured!"
+          - "  Jellyfin user added to: render, video groups"
+          - ""
+          - "Enable in Jellyfin:"
+          - "  Dashboard > Playback > Transcoding"
+          - "  Hardware acceleration: Intel QuickSync (QSV)"
+          - "  Enable hardware decoding: H264, HEVC, VP9"
+
+# NVIDIA NVENC Configuration
+- name: Configure NVIDIA NVENC (discrete GPU)
+  when: gpu_type == "nvidia"
+  block:
+    - name: Check if NVIDIA drivers are installed
+      ansible.builtin.shell: nvidia-smi
+      register: nvidia_check
+      failed_when: false
+      changed_when: false
+
+    - name: Install NVIDIA drivers (if requested and not present)
+      become: true
+      ansible.builtin.apt:
+        name:
+          - nvidia-driver-{{ nvidia_driver_version if nvidia_driver_version != 'latest' else '535' }}
+          - nvidia-utils-{{ nvidia_driver_version if nvidia_driver_version != 'latest' else '535' }}
+        state: present
+        update_cache: yes
+      when:
+        - install_gpu_drivers
+        - nvidia_check.rc != 0
+
+    - name: Check if jellyfin user exists
+      ansible.builtin.getent:
+        database: passwd
+        key: jellyfin
+      register: jellyfin_user
+      failed_when: false
+
+    - name: Add jellyfin user to video group for NVIDIA GPU access
+      become: true
+      ansible.builtin.user:
+        name: jellyfin
+        groups: video
+        append: true
+      when: jellyfin_user.ansible_facts.getent_passwd is defined
+      notify: Restart jellyfin
+
+    - name: Display NVIDIA NVENC status
+      ansible.builtin.debug:
+        msg:
+          - "NVIDIA GPU detected!"
+          - "  Driver installed: {{ 'Yes' if nvidia_check.rc == 0 else 'Newly installed (reboot required)' }}"
+          - "  Jellyfin user added to: video group"
+          - ""
+          - "Enable in Jellyfin:"
+          - "  Dashboard > Playback > Transcoding"
+          - "  Hardware acceleration: NVIDIA NVENC"
+          - "  Enable hardware decoding: H264, HEVC"
+          - ""
+          - "Note: Reboot required after driver installation!"
+
+# AMD VA-API Configuration
+- name: Configure AMD VA-API (discrete GPU)
+  when: gpu_type == "amd" and amd_vaapi_enabled
+  block:
+    - name: Install AMD VA-API drivers
+      become: true
+      ansible.builtin.apt:
+        name:
+          - mesa-va-drivers
+          - vainfo
+        state: present
+        update_cache: yes
+      when: install_gpu_drivers
+
+    - name: Check if jellyfin user exists
+      ansible.builtin.getent:
+        database: passwd
+        key: jellyfin
+      register: jellyfin_user
+      failed_when: false
+
+    - name: Check if render group exists
+      ansible.builtin.getent:
+        database: group
+        key: render
+      register: render_group
+      failed_when: false
+
+    - name: Add jellyfin user to render group for AMD GPU access
+      become: true
+      ansible.builtin.user:
+        name: jellyfin
+        groups: render
+        append: true
+      when:
+        - jellyfin_user.ansible_facts.getent_passwd is defined
+        - render_group.ansible_facts.getent_group is defined
+      notify: Restart jellyfin
+
+    - name: Add jellyfin user to video group
+      become: true
+      ansible.builtin.user:
+        name: jellyfin
+        groups: video
+        append: true
+      when: jellyfin_user.ansible_facts.getent_passwd is defined
+      notify: Restart jellyfin
+
+    - name: Display AMD VA-API status
+      ansible.builtin.debug:
+        msg:
+          - "AMD GPU configured!"
+          - "  VA-API drivers installed"
+          - "  Jellyfin user added to: render, video groups"
+          - ""
+          - "Enable in Jellyfin:"
+          - "  Dashboard > Playback > Transcoding"
+          - "  Hardware acceleration: Video Acceleration API (VA-API)"
+          - "  Enable hardware decoding: H264, HEVC"
+
+# No GPU detected
+- name: Display warning if no GPU detected
+  ansible.builtin.debug:
+    msg:
+      - "WARNING: No supported GPU detected!"
+      - "  Hardware transcoding will not be available."
+      - "  Jellyfin will use CPU for all transcoding (slower)."
+  when: gpu_type == "none"
+
+# Common checks
+- name: Check /dev/dri permissions
+  ansible.builtin.stat:
+    path: /dev/dri
+  register: dri_stat
+
+- name: Display /dev/dri status
+  ansible.builtin.debug:
+    msg:
+      - "/dev/dri exists: {{ dri_stat.stat.exists }}"
+      - "Required for: Intel QuickSync, AMD VA-API"
+  when: gpu_type in ["intel", "amd"]

@@ -1,0 +1,10 @@
+---
+media_base_path: "{{ ansible_env.HOME }}/media"
+media_user: "{{ ansible_user_id }}"
+media_directories:
+  - movies
+  - tv
+  - music
+  - downloads
+  - downloads/complete
+  - downloads/incomplete

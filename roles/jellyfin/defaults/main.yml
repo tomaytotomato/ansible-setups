@@ -1,0 +1,7 @@
+---
+# Jellyfin native installation defaults
+
+jellyfin_version: "latest"  # Or pin to specific version like "10.8.13"
+jellyfin_enable_service: true
+jellyfin_port: 8096
+jellyfin_auto_update: false  # Set to true to enable automatic updates

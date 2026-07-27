@@ -1,0 +1,20 @@
+---
+- name: Create media directory structure
+  ansible.builtin.file:
+    path: "{{ media_base_path }}/{{ item }}"
+    state: directory
+    owner: "{{ media_user }}"
+    group: "{{ media_user }}"
+    mode: '0755'
+  loop: "{{ media_directories }}"
+
+- name: Display media directory structure
+  ansible.builtin.debug:
+    msg:
+      - "Media directories created at: {{ media_base_path }}"
+      - "Directories: {{ media_directories | join(', ') }}"
+      - ""
+      - "When you add external storage:"
+      - "  1. Mount it to /mnt/media"
+      - "  2. Update group_vars/aurora.yml: media_base_path: /mnt/media"
+      - "  3. Re-run playbook to update Docker compose paths"

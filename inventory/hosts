@@ -1,2 +1,7 @@
 [local]
 localhost ansible_connection=local ansible_python_interpreter=/usr/bin/python3
+
+[media_servers]
+# Add your media server(s) here - example:
+# myserver ansible_host=192.168.1.100 ansible_user=username ansible_python_interpreter=/usr/bin/python3
+aurora ansible_host=192.168.0.110 ansible_user=bruce ansible_python_interpreter=/usr/bin/python3

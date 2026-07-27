@@ -1,0 +1,13 @@
+---
+ufw_allowed_ports:
+  - { port: 22, proto: tcp, comment: 'SSH' }
+  - { port: 8096, proto: tcp, comment: 'Jellyfin' }
+  - { port: 8989, proto: tcp, comment: 'Sonarr' }
+  - { port: 7878, proto: tcp, comment: 'Radarr' }
+  - { port: 9696, proto: tcp, comment: 'Prowlarr' }
+  - { port: 8080, proto: tcp, comment: 'qBittorrent' }
+  - { port: 6767, proto: tcp, comment: 'Bazarr' }
+  - { port: 5055, proto: tcp, comment: 'Jellyseerr' }
+
+ufw_lan_subnet: "192.168.0.0/24"  # Adjust for your LAN
+ufw_enable: false  # Set to true to enable UFW (review rules first!)

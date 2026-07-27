@@ -1,0 +1,47 @@
+---
+- name: Configure media server
+  hosts: media_servers
+  gather_facts: true
+  
+  roles:
+    # System prerequisites
+    - { role: core, tags: [system, core] }
+    - { role: docker, tags: [system, docker] }
+    - { role: swap-file, tags: [system, swap] }
+    
+    # Media server (native install)
+    - { role: jellyfin, tags: [media, jellyfin] }
+    - { role: jellyfin-gpu, tags: [media, jellyfin, gpu] }
+    
+    # Media automation stack
+    - { role: media-directories, tags: [media, setup] }
+    - { role: media-docker-stack, tags: [media, docker] }
+    
+    # Privacy & Security
+    - { role: fail2ban, tags: [privacy, security] }
+    - { role: ufw-media, tags: [privacy, security] }
+    
+    # Monitoring (optional)
+    # - { role: portainer, tags: [monitoring, docker] }
+    # - { role: uptime-kuma, tags: [monitoring] }
+
+  post_tasks:
+    - name: Display access information
+      ansible.builtin.debug:
+        msg:
+          - "==========================================="
+          - "Media Server Setup Complete!"
+          - "==========================================="
+          - ""
+          - "Access your services at:"
+          - "  Jellyfin:    http://{{ ansible_default_ipv4.address }}:8096"
+          - "  Prowlarr:    http://{{ ansible_default_ipv4.address }}:{{ prowlarr_port }}"
+          - "  Sonarr:      http://{{ ansible_default_ipv4.address }}:{{ sonarr_port }}"
+          - "  Radarr:      http://{{ ansible_default_ipv4.address }}:{{ radarr_port }}"
+          - "  qBittorrent: http://{{ ansible_default_ipv4.address }}:{{ qbittorrent_port }}"
+          - "  Bazarr:      http://{{ ansible_default_ipv4.address }}:{{ bazarr_port }}"
+          - "  Jellyseerr:  http://{{ ansible_default_ipv4.address }}:{{ jellyseerr_port }}"
+          - ""
+          - "IMPORTANT: Change default passwords!"
+          - ""
+      tags: [always]

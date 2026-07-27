@@ -1,0 +1,83 @@
+---
+# Install Jellyfin natively on Ubuntu/Debian
+
+- name: Install dependencies for Jellyfin repository
+  become: true
+  ansible.builtin.apt:
+    name:
+      - apt-transport-https
+      - ca-certificates
+      - gnupg
+      - curl
+    state: present
+    update_cache: yes
+    cache_valid_time: 3600
+
+- name: Check if Jellyfin GPG key exists
+  ansible.builtin.stat:
+    path: /etc/apt/keyrings/jellyfin.gpg
+  register: jellyfin_key
+
+- name: Create keyrings directory
+  become: true
+  ansible.builtin.file:
+    path: /etc/apt/keyrings
+    state: directory
+    mode: '0755'
+  when: not jellyfin_key.stat.exists
+
+- name: Download and add Jellyfin GPG key
+  become: true
+  ansible.builtin.shell: |
+    curl -fsSL https://repo.jellyfin.org/jellyfin_team.gpg.key | \
+    gpg --dearmor -o /etc/apt/keyrings/jellyfin.gpg
+  args:
+    creates: /etc/apt/keyrings/jellyfin.gpg
+  when: not jellyfin_key.stat.exists
+
+- name: Check if Jellyfin repository exists
+  ansible.builtin.stat:
+    path: /etc/apt/sources.list.d/jellyfin.list
+  register: jellyfin_repo_file
+
+- name: Add Jellyfin repository
+  become: true
+  ansible.builtin.shell: |
+    echo "deb [signed-by=/etc/apt/keyrings/jellyfin.gpg arch={{ 'amd64' if ansible_architecture == 'x86_64' else ansible_architecture }}] https://repo.jellyfin.org/{{ ansible_distribution | lower }} {{ ansible_distribution_release }} main" | tee /etc/apt/sources.list.d/jellyfin.list > /dev/null
+  args:
+    creates: /etc/apt/sources.list.d/jellyfin.list
+  when: not jellyfin_repo_file.stat.exists
+  register: jellyfin_repo
+
+- name: Update apt cache after adding repository
+  become: true
+  ansible.builtin.apt:
+    update_cache: yes
+  when: jellyfin_repo.changed
+
+- name: Install Jellyfin
+  become: true
+  ansible.builtin.apt:
+    name: jellyfin
+    state: "{{ 'latest' if jellyfin_auto_update else 'present' }}"
+  notify: Restart jellyfin
+
+- name: Ensure Jellyfin service is enabled and started
+  become: true
+  ansible.builtin.systemd:
+    name: jellyfin
+    enabled: "{{ jellyfin_enable_service }}"
+    state: started
+  when: jellyfin_enable_service
+
+- name: Display Jellyfin access information
+  ansible.builtin.debug:
+    msg:
+      - "Jellyfin installed successfully!"
+      - "Access at: http://{{ ansible_default_ipv4.address }}:{{ jellyfin_port }}"
+      - ""
+      - "First-time setup:"
+      - "  1. Open the URL above"
+      - "  2. Complete the setup wizard"
+      - "  3. Add media libraries"
+      - "  4. Configure hardware acceleration (see jellyfin-gpu role)"

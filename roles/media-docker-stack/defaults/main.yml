@@ -1,0 +1,19 @@
+---
+docker_compose_path: "{{ ansible_env.HOME }}/docker-apps"
+media_base_path: "{{ ansible_env.HOME }}/media"
+media_user: "{{ ansible_user_id }}"
+media_uid: 1000
+media_gid: 1000
+server_timezone: Europe/London
+
+# Automation service ports
+prowlarr_port: 9696
+sonarr_port: 8989
+radarr_port: 7878
+bazarr_port: 6767
+jellyseerr_port: 5055
+qbittorrent_port: 8080
+qbittorrent_connection_port: 6881
+
+# LinuxServer.io image tag
+lsio_tag: latest

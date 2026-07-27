@@ -1,0 +1,49 @@
+---
+- name: Create docker-apps directory
+  ansible.builtin.file:
+    path: "{{ docker_compose_path }}"
+    state: directory
+    mode: '0755'
+
+- name: Create docker-compose.yml for media stack
+  ansible.builtin.template:
+    src: docker-compose.yml.j2
+    dest: "{{ docker_compose_path }}/docker-compose.yml"
+    mode: '0644'
+  register: compose_file
+
+- name: Pull Docker images
+  community.docker.docker_compose_v2:
+    project_src: "{{ docker_compose_path }}"
+    pull: always
+  when: compose_file.changed
+
+- name: Start media stack containers
+  community.docker.docker_compose_v2:
+    project_src: "{{ docker_compose_path }}"
+    state: present
+  register: docker_output
+
+- name: Wait for services to be healthy
+  ansible.builtin.pause:
+    seconds: 10
+    prompt: "Waiting for containers to start..."
+
+- name: Display running containers
+  community.docker.docker_container_info:
+    name: "{{ item }}"
+  loop:
+    - prowlarr
+    - sonarr
+    - radarr
+    - bazarr
+    - qbittorrent
+    - jellyseerr
+  register: container_info
+  ignore_errors: true
+
+- name: Show container status
+  ansible.builtin.debug:
+    msg: "{{ item.item }}: {{ 'Running' if item.container.State.Running | default(false) else 'Not running' }}"
+  loop: "{{ container_info.results }}"
+  when: item.container is defined

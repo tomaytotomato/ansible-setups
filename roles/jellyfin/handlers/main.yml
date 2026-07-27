@@ -1,0 +1,6 @@
+---
+- name: Restart jellyfin
+  become: true
+  ansible.builtin.systemd:
+    name: jellyfin
+    state: restarted

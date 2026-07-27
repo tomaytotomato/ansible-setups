@@ -1,0 +1,10 @@
+[DEFAULT]
+bantime = {{ fail2ban_bantime }}
+findtime = {{ fail2ban_findtime }}
+maxretry = {{ fail2ban_maxretry }}
+
+# SSH protection
+[sshd]
+enabled = true
+port = ssh
+logpath = /var/log/auth.log

@@ -1,0 +1,53 @@
+---
+- name: Check if swap file exists
+  ansible.builtin.stat:
+    path: "{{ swap_file_path }}"
+  register: swap_file_stat
+
+- name: Check current swap status
+  ansible.builtin.command: swapon --show
+  register: swap_status
+  changed_when: false
+  failed_when: false
+
+- name: Create swap file
+  become: true
+  ansible.builtin.command: "fallocate -l {{ swap_file_size_mb }}M {{ swap_file_path }}"
+  when: not swap_file_stat.stat.exists
+
+- name: Set swap file permissions
+  become: true
+  ansible.builtin.file:
+    path: "{{ swap_file_path }}"
+    mode: '0600'
+  when: not swap_file_stat.stat.exists
+
+- name: Format swap file
+  become: true
+  ansible.builtin.command: "mkswap {{ swap_file_path }}"
+  when: not swap_file_stat.stat.exists
+
+- name: Enable swap file
+  become: true
+  ansible.builtin.command: "swapon {{ swap_file_path }}"
+  when: 
+    - not swap_file_stat.stat.exists
+    - swap_file_path not in swap_status.stdout
+
+- name: Add swap to fstab
+  become: true
+  ansible.builtin.lineinfile:
+    path: /etc/fstab
+    line: "{{ swap_file_path }} none swap sw 0 0"
+    state: present
+    backup: true
+  when: not swap_file_stat.stat.exists
+
+- name: Display swap status
+  ansible.builtin.command: free -h
+  register: memory_status
+  changed_when: false
+
+- name: Show memory and swap
+  ansible.builtin.debug:
+    var: memory_status.stdout_lines

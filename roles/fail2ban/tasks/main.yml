@@ -1,0 +1,32 @@
+---
+- name: Install fail2ban
+  become: true
+  ansible.builtin.apt:
+    name: fail2ban
+    state: present
+    update_cache: true
+
+- name: Ensure fail2ban is enabled and started
+  become: true
+  ansible.builtin.systemd:
+    name: fail2ban
+    enabled: true
+    state: started
+
+- name: Configure fail2ban local jail
+  become: true
+  ansible.builtin.template:
+    src: jail.local.j2
+    dest: /etc/fail2ban/jail.local
+    mode: '0644'
+  notify: Restart fail2ban
+
+- name: Check fail2ban status
+  become: true
+  ansible.builtin.command: fail2ban-client status
+  register: fail2ban_status
+  changed_when: false
+
+- name: Display fail2ban status
+  ansible.builtin.debug:
+    var: fail2ban_status.stdout_lines

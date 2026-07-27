@@ -1,0 +1,21 @@
+---
+# GPU acceleration defaults
+
+jellyfin_enable_gpu: true
+
+# Auto-detect GPU type (will be set by tasks)
+# Possible values: intel, nvidia, amd, none
+gpu_type: auto
+
+# Driver installation
+install_gpu_drivers: true
+
+# NVIDIA specific
+nvidia_docker_runtime: true
+nvidia_driver_version: "latest"
+
+# Intel specific (QuickSync)
+intel_quicksync_enabled: true
+
+# AMD specific (VA-API)
+amd_vaapi_enabled: true
