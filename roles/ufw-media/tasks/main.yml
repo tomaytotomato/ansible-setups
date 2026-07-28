@@ -6,6 +6,8 @@
     state: present
     update_cache: true
 
+# Order matters. Set the default policies first so they apply to any
+# rule we add afterwards.
 - name: Set UFW default policies
   become: true
   community.general.ufw:
@@ -14,22 +16,21 @@
   loop:
     - { direction: incoming, policy: deny }
     - { direction: outgoing, policy: allow }
+    # Explicit forward=allow so we don't break docker's DOCKER-USER chain,
+    # which relies on packets making it through FORWARD to reach containers.
+    - { direction: routed,   policy: allow }
 
-- name: Allow LAN access
+# The one and only allow rule for a media-server-on-a-LAN.
+# Everything on 192.168.0.0/24 gets unrestricted access to host services.
+# Docker-published ports are not gated by UFW (see defaults/main.yml
+# ufw_service_reference for the rationale) -- their equivalent guard is
+# binding the container ports to 192.168.0.110 in the compose file.
+- name: Allow all traffic from LAN subnet
   become: true
   community.general.ufw:
     rule: allow
     from_ip: "{{ ufw_lan_subnet }}"
-    comment: "Allow LAN access"
-
-- name: Configure UFW ports
-  become: true
-  community.general.ufw:
-    rule: allow
-    port: "{{ item.port }}"
-    proto: "{{ item.proto }}"
-    comment: "{{ item.comment }}"
-  loop: "{{ ufw_allowed_ports }}"
+    comment: "LAN admin + Jellyfin + SSH"
 
 - name: Enable UFW
   become: true
@@ -37,17 +38,21 @@
     state: enabled
   when: ufw_enable | bool
 
-- name: Display UFW status
+- name: Capture UFW status
   become: true
   ansible.builtin.command: ufw status verbose
   register: ufw_status
   changed_when: false
 
-- name: Show UFW configuration
+- name: Report UFW state
   ansible.builtin.debug:
-    msg: 
-      - "UFW Status:"
+    msg:
+      - "==================================="
+      - "UFW is now: {{ 'ENABLED' if ufw_enable else 'STAGED (inactive)' }}"
+      - "==================================="
       - "{{ ufw_status.stdout_lines }}"
       - ""
-      - "⚠️  UFW is {{ 'ENABLED' if ufw_enable else 'DISABLED' }}"
-      - "To enable: Set ufw_enable: true in group_vars/media_servers.yml"
+      - "Reminder: docker-published container ports are NOT gated by UFW."
+      - "They are locked to the LAN NIC via the compose file's port bindings."
+      - "Only qBittorrent's P2P port (6881 tcp+udp) stays on 0.0.0.0 for"
+      - "VPN-forwarded incoming peer connections."

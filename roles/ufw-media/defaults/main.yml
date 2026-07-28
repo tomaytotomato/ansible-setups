@@ -1,13 +1,33 @@
 ---
-ufw_allowed_ports:
-  - { port: 22, proto: tcp, comment: 'SSH' }
-  - { port: 8096, proto: tcp, comment: 'Jellyfin' }
-  - { port: 8989, proto: tcp, comment: 'Sonarr' }
-  - { port: 7878, proto: tcp, comment: 'Radarr' }
-  - { port: 9696, proto: tcp, comment: 'Prowlarr' }
-  - { port: 8080, proto: tcp, comment: 'qBittorrent' }
-  - { port: 6767, proto: tcp, comment: 'Bazarr' }
-  - { port: 5055, proto: tcp, comment: 'Jellyseerr' }
+# LAN subnet allowed unrestricted access. Adjust per site.
+# 192.168.0.0/24 matches aurora's Virgin Media LAN.
+ufw_lan_subnet: "192.168.0.0/24"
 
-ufw_lan_subnet: "192.168.0.0/24"  # Adjust for your LAN
-ufw_enable: false  # Set to true to enable UFW (review rules first!)
+# When true, apply the rules and enable UFW at the end of the play.
+# When false, rules are staged but UFW stays inactive -- useful for
+# reviewing on a running host before flipping the switch.
+ufw_enable: true
+
+# Documentation only: the ports actually running on this host / stack.
+# NOT used by UFW rules directly, because:
+#   * SSH (22) + Jellyfin (8096) are host-native and are covered by
+#     the blanket LAN allow rule.
+#   * Everything else in this list is docker-published, and Docker's
+#     iptables chains (DOCKER, DOCKER-USER) run BEFORE UFW's chains,
+#     so UFW cannot filter them. Those services are locked down by
+#     binding the container port to a specific host IP in the compose
+#     file (192.168.0.110:PORT:PORT) rather than 0.0.0.0.
+ufw_service_reference:
+  host_native:
+    - { port: 22,    proto: tcp, service: 'SSH' }
+    - { port: 8096,  proto: tcp, service: 'Jellyfin (native package)' }
+  docker_published:
+    - { port: 8989,  proto: tcp, service: 'Sonarr' }
+    - { port: 7878,  proto: tcp, service: 'Radarr' }
+    - { port: 9696,  proto: tcp, service: 'Prowlarr' }
+    - { port: 8080,  proto: tcp, service: 'qBittorrent WebUI' }
+    - { port: 6767,  proto: tcp, service: 'Bazarr' }
+    - { port: 5055,  proto: tcp, service: 'Jellyseerr' }
+    - { port: 8090,  proto: tcp, service: 'SABnzbd WebUI (to be added)' }
+    - { port: 6881,  proto: tcp, service: 'qBit P2P (stays 0.0.0.0 for VPN incoming)' }
+    - { port: 6881,  proto: udp, service: 'qBit P2P (stays 0.0.0.0 for VPN incoming)' }
