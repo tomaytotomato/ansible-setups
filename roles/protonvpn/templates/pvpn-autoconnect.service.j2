@@ -1,0 +1,36 @@
+{{ ansible_managed | comment }}
+# Boot-time Proton VPN autoconnect.
+#
+# Runs as {{ protonvpn_autoconnect_user }} via the ~/bin/pvpn wrapper, which
+# handles the KDE ksecretd / gnome-keyring / polkit / netdev-group workarounds
+# so this can run headlessly. Requires linger to be enabled for the user so
+# /run/user/UID exists at boot (see tasks/main.yml).
+#
+# docker.service has a drop-in requiring this unit, so containers cannot
+# start unless the tunnel is up — this is our fail-closed guarantee in the
+# absence of a CLI-configurable permanent kill-switch.
+
+[Unit]
+Description=Proton VPN autoconnect ({{ protonvpn_autoconnect_country }}{% if protonvpn_autoconnect_p2p %}, P2P{% endif %})
+Documentation=https://protonvpn.com/support/cli-debian-ubuntu
+After=network-online.target NetworkManager.service user@{{ protonvpn_autoconnect_uid }}.service
+Wants=network-online.target
+Requires=user@{{ protonvpn_autoconnect_uid }}.service
+Before=docker.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+User={{ protonvpn_autoconnect_user }}
+Group={{ protonvpn_autoconnect_user }}
+Environment=XDG_RUNTIME_DIR=/run/user/{{ protonvpn_autoconnect_uid }}
+Environment=HOME=/home/{{ protonvpn_autoconnect_user }}
+ExecStart=/home/{{ protonvpn_autoconnect_user }}/bin/pvpn connect --country {{ protonvpn_autoconnect_country }}{% if protonvpn_autoconnect_p2p %} --p2p{% endif %}
+
+ExecStop=/home/{{ protonvpn_autoconnect_user }}/bin/pvpn disconnect
+Restart=on-failure
+RestartSec=10s
+TimeoutStartSec=90s
+
+[Install]
+WantedBy=multi-user.target

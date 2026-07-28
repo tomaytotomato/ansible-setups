@@ -157,3 +157,86 @@
     - protonvpn_deploy_wrapper
     - protonvpn_keyring_password | length > 0
   no_log: true
+
+# ---------------------------------------------------------------------------
+# Runtime CLI settings (kill-switch, port-forwarding, netshield, etc).
+# Persisted per-user under ~/.config/Proton/VPN/settings.json. Applied via
+# the pvpn wrapper so they land in the invoking user's home even under
+# become. Requires an active signin, which is a one-time manual step.
+# ---------------------------------------------------------------------------
+- name: Apply Proton VPN CLI runtime settings
+  ansible.builtin.command:
+    cmd: "{{ ansible_user_dir }}/bin/pvpn config set {{ item.key }} {{ item.value }}"
+  loop: "{{ protonvpn_cli_settings | dict2items }}"
+  register: pvpn_cli_set
+  changed_when: "'has been set' in pvpn_cli_set.stdout"
+  failed_when:
+    - pvpn_cli_set.rc != 0
+    - "'not signed in' not in pvpn_cli_set.stderr | default('')"
+  when:
+    - protonvpn_configure_runtime
+    - protonvpn_deploy_wrapper
+
+# ---------------------------------------------------------------------------
+# Boot-time autoconnect. Three moving parts:
+#   1. Enable linger for the target user so /run/user/UID exists at boot;
+#      the Proton CLI needs XDG_RUNTIME_DIR to locate its runtime state.
+#   2. Install a system-level oneshot unit that runs `pvpn connect ...`
+#      as the target user with the correct XDG_RUNTIME_DIR env, ordered
+#      Before=docker.service so containers only start once the tunnel is up.
+#   3. Drop a docker.service override that Requires= the VPN unit, so if
+#      the VPN unit is failed (Proton down, auth broken, network flaky),
+#      docker refuses to start rather than exposing the containers.
+# This is the fail-closed substitute for the CLI's missing `permanent`
+# kill-switch mode.
+# ---------------------------------------------------------------------------
+- name: Enable linger for VPN autoconnect user
+  become: true
+  ansible.builtin.command:
+    cmd: "loginctl enable-linger {{ protonvpn_autoconnect_user }}"
+    creates: "/var/lib/systemd/linger/{{ protonvpn_autoconnect_user }}"
+  when: protonvpn_autoconnect_enabled
+
+- name: Install pvpn-autoconnect systemd unit
+  become: true
+  ansible.builtin.template:
+    src: pvpn-autoconnect.service.j2
+    dest: /etc/systemd/system/pvpn-autoconnect.service
+    owner: root
+    group: root
+    mode: '0644'
+  notify: Reload systemd
+  when: protonvpn_autoconnect_enabled
+
+- name: Enable pvpn-autoconnect at boot
+  become: true
+  ansible.builtin.systemd:
+    name: pvpn-autoconnect.service
+    enabled: true
+    daemon_reload: true
+  when: protonvpn_autoconnect_enabled
+
+- name: Ensure docker.service.d exists
+  become: true
+  ansible.builtin.file:
+    path: /etc/systemd/system/docker.service.d
+    state: directory
+    owner: root
+    group: root
+    mode: '0755'
+  when:
+    - protonvpn_autoconnect_enabled
+    - protonvpn_gate_docker_on_vpn
+
+- name: Gate docker.service on pvpn-autoconnect.service
+  become: true
+  ansible.builtin.copy:
+    src: docker-require-pvpn.conf
+    dest: /etc/systemd/system/docker.service.d/10-require-pvpn.conf
+    owner: root
+    group: root
+    mode: '0644'
+  notify: Reload systemd
+  when:
+    - protonvpn_autoconnect_enabled
+    - protonvpn_gate_docker_on_vpn

@@ -25,3 +25,34 @@ protonvpn_disable_ksecretd_compat: true
 # Left empty by default: the keyring.pass file will simply not be
 # deployed, and you'll need to create it manually (see README).
 protonvpn_keyring_password: ""
+
+# ---------------------------------------------------------------------------
+# CLI-level runtime configuration applied via `protonvpn config set`.
+# See `protonvpn config set <key> --help` for valid values. Note that the
+# current CLI (1.0.x) only exposes off/standard for kill-switch -- there is
+# no `permanent` value even though the GUI supports it. Boot-time fail-closed
+# behaviour is achieved via docker.service requiring pvpn-autoconnect.service
+# instead (see files/docker-require-pvpn.conf).
+# ---------------------------------------------------------------------------
+protonvpn_configure_runtime: true
+protonvpn_cli_settings:
+  kill-switch: standard
+  port-forwarding: "on"
+  netshield: malware-ads-trackers
+
+# ---------------------------------------------------------------------------
+# Boot-time autoconnect via systemd. Enables lingering for the target user
+# (so /run/user/UID exists at boot), installs a systemd unit that runs the
+# pvpn wrapper on boot, and drops a docker.service override that makes
+# docker depend on the VPN unit -- so containers can never start before the
+# tunnel is up.
+# ---------------------------------------------------------------------------
+protonvpn_autoconnect_enabled: true
+protonvpn_autoconnect_user: "{{ ansible_user_id }}"
+protonvpn_autoconnect_uid: "{{ ansible_user_uid | default(1000) }}"
+protonvpn_autoconnect_country: NL
+protonvpn_autoconnect_p2p: true
+# If true, drop /etc/systemd/system/docker.service.d/10-require-pvpn.conf so
+# docker cannot start before pvpn-autoconnect. Turn off if you want to allow
+# docker to run VPN-less on this host (not recommended for the media stack).
+protonvpn_gate_docker_on_vpn: true
