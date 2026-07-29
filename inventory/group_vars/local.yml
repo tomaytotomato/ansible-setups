@@ -1,0 +1,7 @@
+---
+# Variables that apply to the 'local' group (Kubuntu dev workstation).
+# Anything in here is workstation-only and must not leak onto servers.
+
+# Desktop GUI apps opt-in flags. Roles default these to false so that
+# accidentally referencing the role from a server playbook is a no-op.
+enpass_enabled: true

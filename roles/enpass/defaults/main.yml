@@ -1,0 +1,5 @@
+---
+# Enpass is a desktop GUI password manager. It should only be installed on
+# workstations, never on servers. Default is off; opt in explicitly via
+# inventory group_vars (e.g. inventory/group_vars/local.yml) or a play var.
+enpass_enabled: false
