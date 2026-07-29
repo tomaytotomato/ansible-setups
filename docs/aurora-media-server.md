@@ -1,6 +1,9 @@
 # aurora — media server resume doc
 
-Last updated by pi session on 2026-07-28.
+Last updated by pi session on 2026-07-29 (Step E automation pass).
+
+**Session-specific resume doc for the token issue that hit at end of
+today's session**: `~/aurora-step-e-log/RESUME.md`
 
 Purpose: pick up where we left off. This doc captures the decisions
 we've made, the current live state, and the exact things left to do.
@@ -89,13 +92,19 @@ Two parallel tracks sharing one Real-Debrid subscription:
 
 Currently running, all bound to `192.168.0.110` only:
 
-| Service   | Port | Container image                              | Purpose                          |
-|-----------|------|----------------------------------------------|----------------------------------|
-| Prowlarr  | 9696 | `lscr.io/linuxserver/prowlarr:latest`        | Indexer aggregator               |
-| Sonarr    | 8989 | `lscr.io/linuxserver/sonarr:latest`          | TV automation                    |
-| Radarr    | 7878 | `lscr.io/linuxserver/radarr:latest`          | Movie automation                 |
-| Bazarr    | 6767 | `lscr.io/linuxserver/bazarr:latest`          | Subtitle automation              |
-| RDTClient | 6500 | `rogerfar/rdtclient:latest`                  | Real-Debrid download client      |
+| Service      | Port | Container image                              | Purpose                          |
+|--------------|------|----------------------------------------------|----------------------------------|
+| Homepage     | 80   | `ghcr.io/gethomepage/homepage:latest`        | LAN dashboard front door         |
+| Prowlarr     | 9696 | `lscr.io/linuxserver/prowlarr:latest`        | Indexer aggregator               |
+| Sonarr       | 8989 | `lscr.io/linuxserver/sonarr:latest`          | TV automation                    |
+| Radarr       | 7878 | `lscr.io/linuxserver/radarr:latest`          | Movie automation                 |
+| Bazarr       | 6767 | `lscr.io/linuxserver/bazarr:latest`          | Subtitle automation              |
+| RDTClient    | 6500 | `rogerfar/rdtclient:latest`                  | Real-Debrid download client      |
+| FlareSolverr | 8191 | `ghcr.io/flaresolverr/flaresolverr:latest`   | CF-challenge solver (Prowlarr)   |
+
+Homepage is the memorable front door: **http://aurora.local/** — tiles
+and widgets for the whole stack. Widgets driven by API keys in
+`~/docker-apps/.env` (see below).
 
 ### Media directories (all owned by bruce:bruce, PUID/PGID=1000)
 
@@ -118,21 +127,40 @@ Currently running, all bound to `192.168.0.110` only:
 
 ## 4. What's committed where
 
-- `~/apps/dev-setup/` (repo `tomaytotomato/dev-setup`, branch
+- `~/apps/dev-setup/` (repo `tomaytotomato/ansible-setups`, branch
   `feature/media-server`):
     - `roles/protonvpn/` — headless-friendly proton-vpn-cli role incl.
       pvpn wrapper, polkit rule, ksecretd divert, systemd autoconnect
       unit template, docker gate drop-in.
     - `roles/ufw-media/` — corrected LAN-only host policy with docker
       caveats documented.
+    - `roles/enpass/` — workstation-only opt-in guard
+      (`enpass_enabled` defaults to false; set true only in
+      `inventory/group_vars/local.yml`).
     - `site.yml` — the Kubuntu dev-box playbook that aurora was built
       from. Does not currently include ufw-media or a media-docker-stack
       role; those are hand-managed.
     - `media-server.yml` — separate playbook targeting
-      `hosts: media_servers` (aurora not in that inventory group).
+      `hosts: media_servers` (aurora IS in that inventory group; enpass
+      is NOT in this playbook, only in site.yml).
+    - Recent commits:
+        - `2874ea5  enpass: guard as workstation-only (opt-in via enpass_enabled)`
 - `~/docker-apps/` (local git repo, no remote):
-    - `docker-compose.yml` — the current RD+Stremio-era stack.
-    - `.gitignore` — excludes all `/config` bind-mount dirs.
+    - `docker-compose.yml` — the current RD+Stremio-era stack, now
+      including homepage and flaresolverr.
+    - `homepage/config/*.yaml` — versioned dashboard config; secrets
+      pulled in from `.env` via `{{HOMEPAGE_VAR_*}}` substitution.
+    - `.env` — gitignored; holds all arr-stack API keys, RDTClient
+      admin creds, and `REAL_DEBRID_API_TOKEN` slot (currently unused
+      but reserved).
+    - `.env.example` — committed template.
+    - `.gitignore` — excludes all container `/config` bind-mount dirs
+      except `homepage/config/`.
+    - Recent commits:
+        - `293a6d8  compose: add flaresolverr for Prowlarr CF-challenge bypass`
+        - `6d3c3b9  homepage: switch to env-var driven config, commit YAMLs`
+        - `f01d640  homepage: fix docker socket access, disk widget target, and widget refs`
+        - `240adf0  compose: add homepage as the LAN front door`
 
 ## 5. Credentials to establish (Bruce, tonight-ish)
 
@@ -151,85 +179,70 @@ via Ansible role).
 
 ## 6. Immediate to-do (in order)
 
-### Step A — Real-Debrid signup (Bruce, ~10 min)
+Steps A–D were completed 2026-07-29 morning/afternoon. Step E was
+driven via API automation later that day. Currently blocked on Step
+F by a Real-Debrid token invalidation — see
+`~/aurora-step-e-log/RESUME.md` for the exact 30-second fix.
 
-1. Register at https://real-debrid.com, enable 2FA.
-2. Buy 30 days (€4) as a trial.
-3. Grab API token from *My Account → API*; save to password manager.
+### Step A — Real-Debrid signup ✅ (2026-07-29)
+- Account: `sellumbellum` (`to***@proton.me`)
+- Type: premium, ~89 days remaining, expires 2026-10-26
 
-### Step B — Wire RDTClient to RD (Bruce, ~5 min, driven from browser)
+### Step B — Wire RDTClient to RD ✅ (2026-07-29)
+- Provider = RealDebrid, API key set, MappedPath = `/downloads`
 
-1. Open http://192.168.0.110:6500.
-2. Create the local admin login (this is only for the RDTClient WebUI,
-   unrelated to RD account); save to password manager.
-3. Settings → **Provider** tab → select `RealDebrid` → paste RD API token → save.
-4. Settings → **Download Client** tab:
-   - Download path: `/data/downloads`
-   - Mapped path: `/downloads` (so Sonarr's view matches; critical for hardlink imports)
-5. Confirm green tick on the RD connection.
+### Step C — Stremio on LG TV ✅ (2026-07-29)
+- Stremio account created, Torrentio installed with RD token, works on
+  the LG TV. Streaming track proven household-usable.
 
-### Step C — Stremio on the LG TV (Bruce, ~10 min)
+### Step D — First-hand streaming test ✅ (2026-07-29)
+- Shōgun (2024) plays via Stremio + Torrentio + RD on the TV.
 
-Do the account and Torrentio setup on the laptop first (easier typing),
-then sign into the same account on the TV:
+### Step E — Prowlarr + Sonarr + Radarr + RDTClient wiring ✅ (2026-07-29)
 
-1. Laptop: https://stremio.com/register → account created.
-2. Laptop: https://torrentio.strem.fun/configure — pick qualities
-   (720p/1080p/2160p), paste RD API token, click Install → open in
-   Stremio when prompted, confirm.
-3. LG TV → Content Store → search "Stremio" (may need Entertainment
-   category) → install → launch → sign in with the Stremio account.
-4. Verify a stream search shows `[RD+]` green tags on results.
+Driven entirely via API by scripts under `~/aurora-step-e-log/`.
+All scripts are idempotent and safe to re-run.
 
-### Step D — First-hand test: watch Shogun via Stremio+RD
+- **FlareSolverr** container added (compose commit `293a6d8`).
+- **Prowlarr**: tag `cf`, FlareSolverr proxy, five indexers (1337x,
+  EZTV, LimeTorrents, TPB, YTS — first three tagged cf).
+  TorrentGalaxy is gone from Prowlarr's schema (site died 2024);
+  LimeTorrents fills the general-purpose slot instead.
+- **Prowlarr Applications**: Sonarr and Radarr both fullSync-linked
+  via internal container URLs.
+- **Sonarr**: root folder `/tv`, hardlinks on, RDTClient (qBittorrent
+  API) download client with category `sonarr`. Test passes. 4 indexers
+  synced in from Prowlarr.
+- **Radarr**: root folder `/movies`, hardlinks on, RDTClient with
+  category `radarr`. Test passes. 3 indexers synced.
+- **Bazarr**: wired to both Sonarr and Radarr (`use_sonarr=True`,
+  `use_radarr=True`, both API keys stored, hostnames `sonarr`/`radarr`).
+  Providers: `podnapisi`, `yifysubtitles` (anonymous). English enabled.
+  Known cosmetic issue: providers list reads back as a nested list;
+  fix via Web UI later.
 
-On LG TV, search "Shogun" or "Shōgun", pick the 2024 FX series,
-play S01E01 via a `[RD+] 1080p` stream. Should start in ~5 sec.
+### Step F — End-to-end test: Shōgun retention ⚠ (blocked by RD token)
 
-### Step E — Prowlarr + Sonarr + Radarr + RDTClient wiring (with pi help)
-
-This is a UI click-fest across 4 web apps. Do it interactively with pi.
-Rough order:
-
-1. **Prowlarr** first-run wizard:
-   - Set an admin password.
-   - Add public indexers: 1337x, ThePirateBay, YTS, EZTV, TorrentGalaxy.
-     Test each — some go stale periodically.
-   - Note the Prowlarr API key.
-   - Under Settings → Apps: add Sonarr and Radarr entries (URL, API
-     keys, sync profile). Prowlarr will auto-push indexers to both.
-
-2. **Sonarr** first-run wizard:
-   - Set an admin password.
-   - Settings → Media Management → Root Folder = `/tv`.
-   - Settings → Download Clients → add `qBittorrent` client:
-       - Host: `rdtclient`
-       - Port: `6500`
-       - Category: `sonarr` (or blank)
-       - Credentials: the RDTClient admin from Step B.
-   - Verify green tick on the client test.
-   - Add "Shogun 2024" as a Series, monitor All Episodes, quality
-     profile HD-1080p → confirm episodes appear in the queue.
-
-3. **Radarr** — mirror of Sonarr, but for `/movies` and movie indexers.
-   Same download client wiring.
-
-4. **Bazarr** — Settings → Sonarr + Radarr sections → paste URLs + API
-   keys. Providers: OpenSubtitles.com (free tier), Subscene, Podnapisi.
-   Language: English.
-
-### Step F — Test: Shogun retained locally
-
-After Step E:
-
-1. Sonarr → Series → Shogun → click a monitored episode → search
-   automatically.
-2. Watch RDTClient's queue at http://192.168.0.110:6500 — should show
-   the torrent being fetched from RD.
-3. After download, file should appear at
-   `/home/bruce/media/tv/Shogun (2024)/Season 01/...` .
-4. Play it via Stremio's Local Files addon (needs adding on desktop
-   first — will document at that time) or VLC as fallback.
+- Shōgun (2024, tvdbId 392573) added to Sonarr, HD-1080p profile,
+  path `/tv/Shōgun`, all episodes monitored.
+- Auto-search fanned out; found 53 initial releases; RDTClient
+  forwarded 20+ magnets to RD. **All rejected with `bad_token`.**
+- The pattern that tripped RD's fraud detection: aurora hitting RD
+  from Proton NL M247 IP + your laptop + LG TV hitting RD from UK
+  Virgin Media, then a burst of 20 addMagnet calls from aurora in a
+  few seconds. Not an account ban — just a token revocation.
+- On my end I paused Shōgun (unmonitored), drained the Sonarr queue,
+  killed the background poll. RDTClient has 5 dead "Bad token" rows
+  that can be one-click-deleted in the UI once you're back.
+- **Fix when back** (30 seconds):
+  1. https://real-debrid.com/apitoken → Reset → copy new token
+  2. RDTClient (http://aurora.local:6500) → Settings → Provider →
+     paste new token → Save
+  3. Add to `~/docker-apps/.env`: `REAL_DEBRID_API_TOKEN=<new>`
+  4. Sonarr (http://aurora.local:8989) → Shōgun → Monitored back on
+     → click S01E01 → Automatic Search
+  5. Also re-configure Torrentio on the TV/laptop with the new token,
+     otherwise Stremio streaming will also fail.
 
 ## 7. Deferred / future work
 
