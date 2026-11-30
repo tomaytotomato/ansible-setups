@@ -23,6 +23,9 @@
     - { role: sdkman, tags: [user, sdkman] }
     - { role: java, tags: [user, java, sdkman] }
     - { role: bash, tags: [user, bash] }
+    # Opt-in: Hermes Agent. Comes after bash so its PATH line lands after
+    # bash-it's in .bashrc. Enable with --tags hermes.
+    - { role: hermes, tags: [never, hermes] }
     # Opt-in: the 'never' tag keeps it out of a normal run.
     # Enable with --tags virtualization.
     - { role: virtualization, tags: [never, virtualization] }

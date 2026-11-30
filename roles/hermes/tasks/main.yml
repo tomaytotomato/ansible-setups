@@ -1,0 +1,56 @@
+---
+- name: Hermes Agent
+  environment:
+    HERMES_HOME: "{{ hermes_home }}"
+  block:
+    # The installer needs git and curl, and the Node.js it bundles needs
+    # libatomic. With them in place the installer never asks for sudo.
+    - name: Install packages the Hermes installer needs
+      become: true
+      ansible.builtin.apt:
+        name:
+          - git
+          - curl
+          - libatomic1
+        state: present
+
+    - name: Download the Hermes installer for {{ hermes_version }}
+      ansible.builtin.get_url:
+        url: "https://raw.githubusercontent.com/NousResearch/hermes-agent/{{ hermes_version }}/scripts/install.sh"
+        dest: "{{ hermes_installer_path }}"
+        checksum: "{{ hermes_installer_checksum }}"
+        mode: '0755'
+
+    # The installer writes this marker as its last step. Once it exists,
+    # `hermes update` owns the checkout and this role leaves it alone, so
+    # moving the pin only changes what a fresh machine gets.
+    - name: Install Hermes Agent {{ hermes_version }}
+      ansible.builtin.command:
+        argv: >-
+          {{ ['bash', hermes_installer_path, '--commit', hermes_commit, '--non-interactive']
+             + ([] if hermes_install_browser else ['--skip-browser'])
+             + ([] if hermes_install_computer_use else ['--skip-computer-use']) }}
+        creates: "{{ hermes_home }}/hermes-agent/.hermes-bootstrap-complete"
+
+    - name: Read the Hermes settings this role manages
+      ansible.builtin.command:
+        argv: ["{{ hermes_bin }}", config, get, "{{ item.key }}", --json]
+      loop: "{{ hermes_settings | dict2items }}"
+      loop_control:
+        label: "{{ item.key }}"
+      register: hermes_current
+      changed_when: false
+      failed_when: false
+      # Read-only; the result is needed to plan the writes in check mode too.
+      check_mode: false
+
+    # `config get --json` prints the value as JSON, so compare it with the
+    # wanted value rendered the same way. A missing key exits non-zero.
+    - name: Apply the Hermes settings
+      ansible.builtin.command:
+        argv: ["{{ hermes_bin }}", config, set, "{{ item.item.key }}", "{{ item.item.value | to_json }}"]
+      loop: "{{ hermes_current.results }}"
+      loop_control:
+        label: "{{ item.item.key }}"
+      when: item.rc != 0 or (item.stdout | trim) != (item.item.value | to_json)
+      changed_when: true

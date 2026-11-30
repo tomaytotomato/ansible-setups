@@ -31,6 +31,7 @@ jobs:
       #                  postman, cheat, prettyping, remmina, slack, vlc,
       #                  enpass, yakuake, jetbrains
       #   virtualization tagged 'never' in site.yml (opt-in only)
+      #   hermes         tagged 'never' in site.yml (opt-in only)
       CI_TAGS: core,snap,docker,git,sdkman,java,nodejs,bash
       # git-gui/gitk are pinned to the archive git version and clash with
       # the runner's git-core PPA (git 2.54). Skipped here; real Kubuntu

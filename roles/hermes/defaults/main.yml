@@ -1,0 +1,31 @@
+---
+# Hermes Agent (Nous Research). Pinned to a release tag and its commit;
+# the installer script is checked against a sha256 before it runs.
+# To move the pin: update all three, then run with --tags hermes on a
+# fresh machine. An existing install is moved with `hermes update`.
+hermes_version: 'v0.23.5'
+hermes_commit: 'a428f5344f777ccafe389c79d5b09384abef1437'
+hermes_installer_checksum: 'sha256:c73dad4dcf7c9ecadb98578e28cc763d23d7be3fa1b513545319038795493214'
+
+hermes_home: "{{ ansible_env.HOME }}/.hermes"
+hermes_bin: "{{ ansible_env.HOME }}/.local/bin/hermes"
+hermes_installer_path: "/tmp/hermes-install-{{ hermes_version }}.sh"
+
+# Both are optional extras the installer adds by default. The browser is
+# a full Chromium download. Either can be added later with
+# `hermes pm install chromium` or `hermes pm install cua-driver`.
+hermes_install_browser: false
+hermes_install_computer_use: false
+
+# Settings the role enforces in ~/.hermes/config.yaml.
+#   telemetry: off by default upstream; pinned off here so a later
+#     `hermes setup` cannot turn it on without the change showing up
+#     on the next run.
+#   adopt_external_logins: upstream default is true, which lets Hermes
+#     borrow and refresh the Claude Code and Codex CLI logins. Their
+#     refresh tokens are single-use, so the two programs can log each
+#     other out.
+hermes_settings:
+  telemetry.shared_metrics.enabled: false
+  telemetry.shared_metrics.send: false
+  auth.adopt_external_logins: false
