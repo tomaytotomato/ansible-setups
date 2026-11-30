@@ -7,6 +7,9 @@ on:
   pull_request:
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 concurrency:
   group: converge-${{ github.ref }}
   cancel-in-progress: true
@@ -27,7 +30,7 @@ jobs:
       #   apps (tag)     GUI/snap apps that add no CI signal: flameshot,
       #                  postman, cheat, prettyping, remmina, slack, vlc,
       #                  enpass, yakuake, jetbrains
-      #   virtualization not wired into site.yml at all (opt-in only)
+      #   virtualization tagged 'never' in site.yml (opt-in only)
       CI_TAGS: core,snap,docker,git,sdkman,java,nodejs,bash
       # git-gui/gitk are pinned to the archive git version and clash with
       # the runner's git-core PPA (git 2.54). Skipped here; real Kubuntu
@@ -88,6 +91,23 @@ jobs:
             exit 1
           fi
           echo "Idempotency OK."
+
+      - name: Verify tools resolve in a fresh login shell
+        # Converging cleanly says nothing about whether the shell wiring
+        # works. Open the same kind of shell a person would and check the
+        # tools are on PATH and nvm's default follows the current LTS.
+        run: |
+          bash -lic '
+            set -e
+            java -version
+            mvn -v
+            node --version
+            test "$(nvm version default)" = "$(nvm version "lts/*")"
+            docker --version
+            sudo docker info >/dev/null
+            type bash-it >/dev/null
+            echo "All tools resolve."
+          '
 
       - name: Upload converge logs
         if: always()

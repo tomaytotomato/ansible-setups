@@ -2,7 +2,7 @@
 - name: Install Node Version Manager (nvm)  # noqa: command-instead-of-module
   become: false
   ansible.builtin.shell: >
-    curl -o- https://raw.githubusercontent.com/creationix/nvm/v0.40.1/install.sh | bash
+    curl -o- https://raw.githubusercontent.com/nvm-sh/nvm/v0.41.0/install.sh | bash
   args:
     executable: /bin/bash
     chdir: "$HOME"
@@ -35,12 +35,18 @@
   when: nvm_ls.rc != 0
   changed_when: true
 
-- name: Use NodeJS LTS by default
+# `nvm use` only changes PATH for the shell it runs in, which exits
+# straight away. The default alias is what new shells pick up, and
+# pointing it at lts/* means it follows each new LTS once installed.
+- name: Make NodeJS LTS the default for new shells
   ansible.builtin.shell: |
     export NVM_DIR="$HOME/.nvm"
     . "$NVM_DIR/nvm.sh"
-    nvm use --lts
+    if [ "$(nvm version default)" != "$(nvm version 'lts/*')" ]; then
+      nvm alias default 'lts/*'
+      echo NVM_DEFAULT_UPDATED
+    fi
   args:
     executable: /bin/bash
-  when: nvm_ls.rc != 0
-  changed_when: true
+  register: nvm_default
+  changed_when: "'NVM_DEFAULT_UPDATED' in nvm_default.stdout"

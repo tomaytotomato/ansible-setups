@@ -1,6 +1,17 @@
 ---
-maven_version: '3.9.9'
 sdkman_install_dir: '~/.sdkman'
+
+# SDKMAN keeps only the newest build of each Temurin major version, so an
+# exact identifier such as 21.0.4-tem stops resolving a few months after
+# it is pinned. Pin the major version and vendor instead; the role looks
+# up the current identifier from the SDKMAN API on each run.
+java_major_version: '21'
+java_vendor: 'tem'
+
+sdkman_platform_mapping:
+  x86_64: linuxx64
+  aarch64: linuxarm64
+
+# Maven releases are not pruned from SDKMAN, so an exact pin is safe.
 sdkman_install_packages:
-  - { candidate: maven, version: '3.9.9' }
-  - { candidate: java, version: '21.0.4-tem' }
+  - { candidate: maven, version: '3.10.2' }

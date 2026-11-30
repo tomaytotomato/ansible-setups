@@ -23,3 +23,6 @@
     - { role: sdkman, tags: [user, sdkman] }
     - { role: java, tags: [user, java, sdkman] }
     - { role: bash, tags: [user, bash] }
+    # Opt-in: the 'never' tag keeps it out of a normal run.
+    # Enable with --tags virtualization.
+    - { role: virtualization, tags: [never, virtualization] }

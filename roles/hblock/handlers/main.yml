@@ -1,5 +1,7 @@
 ---
+# No flags: hblock uses its built-in header (localhost and hostname
+# entries) and picks up /etc/hblock/footer on its own.
 - name: Regenerate hosts via hblock
   become: true
-  ansible.builtin.command: /usr/local/bin/hblock -H /etc/hosts.allow -F /etc/hosts.deny
+  ansible.builtin.command: /usr/local/bin/hblock
   changed_when: true

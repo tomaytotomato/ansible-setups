@@ -6,10 +6,9 @@ This has been designed for Kubuntu (25.04+) 🖳 however if you use regular Ubun
 
 Tools I mainly use are:
 
-- Java and Maven (provisioned with SDKman) ♨️
+- Java and Maven (provisioned with SDKMAN) ♨️
 - Docker 🐋
-- Node
-- SDKMan
+- Node (provisioned with nvm)
 - LinuxBrew 🍺
 - Bash (with BashIT plugin)
 
@@ -17,12 +16,12 @@ Tools I mainly use are:
 |---------|------------|--------------------|--------------------------------------------|
 | Kubuntu | 25.04      | Intel/ARM (64-bit) | [Desktop](https://kubuntu.org/getkubuntu/) |
 
-The structure of the files are like so:
+`site.yml` applies one role per tool from `roles/`, in order: system roles
+first (`core`, `snap`, `docker`, `git` and the desktop apps), then the
+per-user roles (`nodejs`, `sdkman`, `java`, `bash`).
 
-  - main.yml
-    - core.yml
-    - tool a.yml, b.yml, c.yml etc.
-    - final tasks : java.yml etc.
+The `virtualization` role (QEMU/KVM) is opt-in. It is tagged `never`, so a
+normal run skips it; add `--tags virtualization` to include it.
 
 **Note** some programs are installed using snap.
 
@@ -70,7 +69,21 @@ One-command flow for a fresh machine:
 
 # Tags
 
-`#java` `#bash` `#kubuntu` `#docker` `#maven` `#git` `#bash-it` `#sdkman` `#linuxbrew` `#ansible`
+Every role has a group tag. `core`, `snap`, `docker`, `git`, `nodejs`, `sdkman`,
+`java` and `bash` can also be run on their own by name. The group and
+special-purpose tags are:
+
+| Tag              | Covers                                                          |
+|------------------|-----------------------------------------------------------------|
+| `system`         | Everything that needs sudo: core packages, snap, docker, apps   |
+| `apps`           | Desktop apps (Flameshot, Slack, VLC, JetBrains Toolbox, etc.)   |
+| `privacy`        | hblock and its extra domain list                                |
+| `user`           | Per-user setup: nvm, SDKMAN, Java and Maven, bash-it            |
+| `git-gui`        | git-gui and gitk only                                           |
+| `github-ssh`     | Rewrites GitHub HTTPS URLs to SSH (needs SSH keys loaded)       |
+| `virtualization` | QEMU/KVM; never runs unless asked for                           |
+
+`make tags` prints the full list.
 
 # Credits
 

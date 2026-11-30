@@ -1,5 +1,9 @@
 ---
-hblock_url: "https://raw.githubusercontent.com/hectorm/hblock/v3.4.1/hblock"
-hblock_download_path: "/tmp/hblock"
-hblock_checksum: "sha1: 71ef449c4505181517bae0fbf8506b7f9f63e643"
+hblock_url: "https://raw.githubusercontent.com/hectorm/hblock/v3.5.2/hblock"
+hblock_checksum: "sha256:fd73aca7ddeeb0308ac265d4b2689ab84a9a82e03f9af19fd134a56a286a1a1b"
 hblock_install_path: "/usr/local/bin/hblock"
+
+# Earlier versions of this role copied the blocklist over the TCP
+# wrappers deny file. This is the sha1 of that copy, so the role only
+# restores /etc/hosts.deny when it still holds the list unchanged.
+hblock_legacy_hosts_deny_sha1: "33ca4fdd38870fa7dccd57b288d8a050835d1382"

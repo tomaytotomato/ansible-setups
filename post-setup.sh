@@ -3,7 +3,7 @@ set -euo pipefail
 
 echo "==> Refreshing hblock domain blocklists"
 if command -v hblock >/dev/null 2>&1; then
-  sudo hblock -H /etc/hosts.allow -F /etc/hosts.deny
+  sudo hblock
 else
   echo "hblock not installed; skipping"
 fi

@@ -1,11 +1,33 @@
 ---
+- name: Look up available Java builds on SDKMAN
+  ansible.builtin.uri:
+    url: "https://api.sdkman.io/2/candidates/java/{{ sdkman_platform_mapping[ansible_architecture] }}/versions/list?installed="
+    return_content: true
+  register: sdkman_java_list
+  # Read-only lookup; the result is needed to plan the install in check mode too.
+  check_mode: false
+
+# The pattern avoids backslashes on purpose: Jinja string literals treat
+# them as escape sequences before the regex engine sees them.
+- name: Pick the current Java {{ java_major_version }} build from {{ java_vendor }}
+  ansible.builtin.set_fact:
+    java_identifier: >-
+      {{ sdkman_java_list.content
+         | regex_findall('[ ](' ~ java_major_version ~ '[.][0-9.+]+-' ~ java_vendor ~ ')(?![A-Za-z0-9.+-])')
+         | first | default('') }}
+
+- name: Assert a Java build was found
+  ansible.builtin.assert:
+    that: java_identifier | length > 0
+    fail_msg: "SDKMAN lists no Java {{ java_major_version }} build from vendor '{{ java_vendor }}'"
+
 - name: Install SDK candidates/versions
   ansible.builtin.shell: >-
     . {{ sdkman_install_dir }}/bin/sdkman-init.sh &&
     sdk install {{ item.candidate }} {{ item.version | default('') }} {{ item.localpath | default('') }}
   args:
     executable: /bin/bash
-  loop: '{{ sdkman_install_packages }}'
+  loop: "{{ sdkman_install_packages + [{'candidate': 'java', 'version': java_identifier}] }}"
   register: sdk_install
   changed_when: >-
     'is already installed.' not in sdk_install.stdout

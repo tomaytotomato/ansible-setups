@@ -24,7 +24,7 @@
 - name: Enable QEMU/KVM for current user
   become: true
   ansible.builtin.user:
-    name: "{{ lookup('env', 'USER') }}"
+    name: "{{ ansible_user_id }}"
     groups: libvirt
     append: true
   when: not is_wsl and hypervisor.stdout == ""

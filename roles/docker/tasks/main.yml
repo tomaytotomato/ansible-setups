@@ -9,11 +9,8 @@
   become: true
   ansible.builtin.apt:
     pkg:
-      - apt-transport-https
       - ca-certificates
       - curl
-      - gnupg
-      - software-properties-common
 
 - name: Create directory for Docker's GPG key
   become: true
@@ -22,23 +19,38 @@
     state: directory
     mode: '0755'
 
+# apt-key is deprecated and gone from newer apt releases. Fetch the
+# armoured key straight into the keyring directory instead; apt reads
+# .asc keys as they are.
 - name: Add Docker's official GPG key
   become: true
-  ansible.builtin.apt_key:
+  ansible.builtin.get_url:
     url: https://download.docker.com/linux/ubuntu/gpg
-    keyring: /etc/apt/keyrings/docker.gpg
-    state: present
+    dest: /etc/apt/keyrings/docker.asc
+    mode: '0644'
 
-- name: Print architecture variables
-  ansible.builtin.debug:
-    msg: "Architecture: {{ ansible_architecture }}, Codename: {{ ansible_lsb.codename }}"
+# Earlier runs used apt_key, which wrote a binary keyring at docker.gpg
+# and a repo line pointing at it. Two lines for the same repo with
+# different signed-by values make apt refuse to update, so remove both.
+- name: Remove repo line that used the apt_key keyring
+  become: true
+  ansible.builtin.lineinfile:
+    path: /etc/apt/sources.list.d/docker.list
+    regexp: 'signed-by=/etc/apt/keyrings/docker\.gpg'
+    state: absent
+
+- name: Remove keyring written by apt_key
+  become: true
+  ansible.builtin.file:
+    path: /etc/apt/keyrings/docker.gpg
+    state: absent
 
 - name: Add Docker repository
   become: true
   ansible.builtin.apt_repository:
     repo: >-
       deb [arch={{ arch_mapping[ansible_architecture] | default(ansible_architecture) }}
-      signed-by=/etc/apt/keyrings/docker.gpg]
+      signed-by=/etc/apt/keyrings/docker.asc]
       https://download.docker.com/linux/ubuntu {{ ansible_lsb.codename }} stable
     filename: docker
     state: present

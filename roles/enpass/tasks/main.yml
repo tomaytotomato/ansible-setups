@@ -1,14 +1,32 @@
 ---
-- name: Enpass - repository key exists?
+- name: Enpass - ensure /etc/apt/keyrings exists
   become: true
-  ansible.builtin.apt_key:
-    url: https://apt.enpass.io/keys/enpass-linux.key
-    state: present
+  ansible.builtin.file:
+    path: /etc/apt/keyrings
+    state: directory
+    mode: '0755'
 
-- name: Enpass - APT repository exists?
+# apt-key is deprecated and gone from newer apt releases, and it put the
+# key in the global trusted keyring where it vouched for every repo.
+# Keep the key on its own and scope it to the Enpass repo with signed-by.
+- name: Enpass - repository key
+  become: true
+  ansible.builtin.get_url:
+    url: https://apt.enpass.io/keys/enpass-linux.key
+    dest: /etc/apt/keyrings/enpass.asc
+    mode: '0644'
+
+- name: Enpass - remove repo line without signed-by from earlier runs
+  become: true
+  ansible.builtin.lineinfile:
+    path: /etc/apt/sources.list.d/enpass.list
+    regexp: '^deb https://apt\.enpass\.io/ stable main$'
+    state: absent
+
+- name: Enpass - APT repository
   become: true
   ansible.builtin.apt_repository:
-    repo: "deb https://apt.enpass.io/ stable main"
+    repo: "deb [signed-by=/etc/apt/keyrings/enpass.asc] https://apt.enpass.io/ stable main"
     state: present
     filename: enpass
 

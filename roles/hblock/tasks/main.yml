@@ -1,39 +1,49 @@
 ---
-- name: Check if Hblock is installed
-  ansible.builtin.stat:
-    path: "{{ hblock_install_path }}"
-  register: hblock
-
-- name: Download HBlock and verify checksum
+# get_url skips the download when the file exists with a matching
+# checksum, and replaces it when the pinned version changes.
+- name: Install HBlock to {{ hblock_install_path }}
   become: true
   ansible.builtin.get_url:
     url: "{{ hblock_url }}"
-    dest: "{{ hblock_download_path }}"
-    checksum: "{{ hblock_checksum }}"
-    mode: '0750'
-  when: not hblock.stat.exists
-
-- name: "Install HBlock to {{ hblock_install_path }}"
-  become: true
-  ansible.builtin.copy:
-    src: "{{ hblock_download_path }}"
     dest: "{{ hblock_install_path }}"
-    remote_src: true
+    checksum: "{{ hblock_checksum }}"
+    owner: root
+    group: root
     mode: '0755'
-  when: not hblock.stat.exists
+  notify: Regenerate hosts via hblock
 
-- name: Set HBlock permissions
+- name: Ensure /etc/hblock exists
   become: true
   ansible.builtin.file:
-    path: "{{ hblock_install_path }}"
-    owner: "0"
-    group: "0"
+    path: /etc/hblock
+    state: directory
     mode: '0755'
 
-- name: Copy blocked domains (social, trackers, xxx)
+# hblock appends /etc/hblock/footer verbatim to the hosts file it
+# generates. The list is already in hosts format, so the footer is the
+# right place for it (deny.list expects bare domains).
+- name: Install extra blocked domains (social, trackers, xxx)
   become: true
   ansible.builtin.copy:
-    src: "hosts.deny"
-    dest: /etc/hosts.deny
+    src: footer
+    dest: /etc/hblock/footer
     mode: '0644'
   notify: Regenerate hosts via hblock
+
+- name: Check /etc/hosts.deny for the list copied there by earlier runs
+  ansible.builtin.stat:
+    path: /etc/hosts.deny
+    checksum_algorithm: sha1
+  register: hosts_deny
+
+- name: Restore an empty TCP wrappers deny file
+  become: true
+  ansible.builtin.copy:
+    dest: /etc/hosts.deny
+    mode: '0644'
+    content: |
+      # /etc/hosts.deny: list of hosts that are _not_ allowed to access the system.
+      #                  See the manual pages hosts_access(5) and hosts_options(5).
+  when:
+    - hosts_deny.stat.exists
+    - hosts_deny.stat.checksum == hblock_legacy_hosts_deny_sha1
