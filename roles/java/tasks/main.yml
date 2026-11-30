@@ -9,7 +9,7 @@
 
 # The pattern avoids backslashes on purpose: Jinja string literals treat
 # them as escape sequences before the regex engine sees them.
-- name: Pick the current Java {{ java_major_version }} build from {{ java_vendor }}
+- name: Pick the current Java build for {{ java_major_version ~ '-' ~ java_vendor }}
   ansible.builtin.set_fact:
     java_identifier: >-
       {{ sdkman_java_list.content
