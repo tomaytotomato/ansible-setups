@@ -17,7 +17,7 @@
     - { role: vlc, tags: [system, apps] }
     - { role: enpass, tags: [system, apps] }
     - { role: hblock, tags: [system, privacy] }
-    - { role: yakuake, tags: [system, apps] }
+    - { role: yakuake, tags: [system, apps, yakuake] }
     - { role: jetbrains, tags: [system, apps] }
     - { role: nodejs, tags: [user, nodejs] }
     - { role: sdkman, tags: [user, sdkman] }

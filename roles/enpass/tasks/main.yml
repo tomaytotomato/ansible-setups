@@ -1,34 +1,25 @@
 ---
-- name: Enpass - ensure /etc/apt/keyrings exists
+# apt-key is deprecated, and apt_repository is deprecated in ansible-core
+# (removed in 2.25). deb822_repository writes
+# /etc/apt/sources.list.d/enpass.sources and fetches the key to
+# /etc/apt/keyrings/enpass.asc, scoped to the Enpass repo via Signed-By.
+- name: Enpass - APT repository (deb822)
+  become: true
+  ansible.builtin.deb822_repository:
+    name: enpass
+    types: [deb]
+    uris: https://apt.enpass.io/
+    suites: "{{ ['stable'] }}"
+    components: [main]
+    signed_by: https://apt.enpass.io/keys/enpass-linux.key
+
+# Earlier runs wrote a one-line enpass.list. Having it alongside the
+# .sources file duplicates the repo (or conflicts on Signed-By).
+- name: Enpass - remove legacy one-line repo file
   become: true
   ansible.builtin.file:
-    path: /etc/apt/keyrings
-    state: directory
-    mode: '0755'
-
-# apt-key is deprecated and gone from newer apt releases, and it put the
-# key in the global trusted keyring where it vouched for every repo.
-# Keep the key on its own and scope it to the Enpass repo with signed-by.
-- name: Enpass - repository key
-  become: true
-  ansible.builtin.get_url:
-    url: https://apt.enpass.io/keys/enpass-linux.key
-    dest: /etc/apt/keyrings/enpass.asc
-    mode: '0644'
-
-- name: Enpass - remove repo line without signed-by from earlier runs
-  become: true
-  ansible.builtin.lineinfile:
     path: /etc/apt/sources.list.d/enpass.list
-    regexp: '^deb https://apt\.enpass\.io/ stable main$'
     state: absent
-
-- name: Enpass - APT repository
-  become: true
-  ansible.builtin.apt_repository:
-    repo: "deb [signed-by=/etc/apt/keyrings/enpass.asc] https://apt.enpass.io/ stable main"
-    state: present
-    filename: enpass
 
 - name: Enpass - install
   become: true

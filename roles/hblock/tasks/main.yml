@@ -19,9 +19,20 @@
     state: directory
     mode: '0755'
 
+# hblock filters downloaded sources through /etc/hblock/allow.list.
+- name: Install allowlisted domains
+  become: true
+  ansible.builtin.copy:
+    src: allow.list
+    dest: /etc/hblock/allow.list
+    mode: '0644'
+  notify: Regenerate hosts via hblock
+
 # hblock appends /etc/hblock/footer verbatim to the hosts file it
 # generates. The list is already in hosts format, so the footer is the
 # right place for it (deny.list expects bare domains).
+# It is NOT filtered by allow.list, so files/footer must not contain
+# allowlisted domains (keep the two in sync).
 - name: Install extra blocked domains (social, trackers, xxx)
   become: true
   ansible.builtin.copy:

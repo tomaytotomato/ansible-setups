@@ -1,0 +1,7 @@
+---
+yakuake_home: "{{ ansible_facts['user_dir'] }}"
+# Screen 0 follows the mouse; 1 pins Yakuake to the first screen.
+yakuake_screen: 1
+yakuake_position: 0
+yakuake_width: 90
+yakuake_height: 71

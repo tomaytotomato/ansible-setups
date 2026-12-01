@@ -5,6 +5,11 @@ echo "==> Ensuring apt prerequisites"
 sudo apt update
 sudo apt install -y python3 python3-venv python3-pip curl git
 
+echo "==> Configuring passwordless sudo for Ansible"
+CURRENT_USER=$(whoami)
+echo "$CURRENT_USER ALL=(ALL) NOPASSWD: ALL" | sudo tee /etc/sudoers.d/ansible-nopasswd > /dev/null
+sudo chmod 0440 /etc/sudoers.d/ansible-nopasswd
+
 VENV="$HOME/.venvs/ansible"
 if [ ! -d "$VENV" ]; then
   echo "==> Creating Python venv at $VENV"
@@ -26,4 +31,7 @@ Bootstrap complete. Activate the venv in this shell with:
 
 Then run:
   ansible-playbook site.yml -K
+
+Afterwards run ./post-setup.sh, which also removes the temporary
+passwordless sudo rule (/etc/sudoers.d/ansible-nopasswd).
 EOF

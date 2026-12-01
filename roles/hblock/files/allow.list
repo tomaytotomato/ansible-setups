@@ -1,0 +1,18 @@
+# roles/hblock/files/allow.list -> /etc/hblock/allow.list
+# Domains never blocked - one per line. hblock removes them from the
+# downloaded sources; the entries must also be absent from files/footer,
+# which hblock appends verbatim without filtering.
+
+# Reddit
+old.reddit.com
+reddit.com
+www.reddit.com
+m.reddit.com
+new.reddit.com
+r.reddit.com
+i.reddit.com
+
+# WhatsApp
+whatsapp.com
+www.whatsapp.com
+web.whatsapp.com

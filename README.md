@@ -51,8 +51,6 @@ alias | less                               # list everything available
 
 GUI shell customization assumes you're using KDE on desktop Linux.
 
-GUI shell customization assumes you're using KDE on desktop Linux.
-
 # Onboarding
 
 One-command flow for a fresh machine:
@@ -122,6 +120,41 @@ CI does not converge this role; it is covered by lint only.
 | `make run`                                       | Run the site playbook                           |
 | `ansible-playbook site.yml -K --tags docker`     | Run only tasks tagged `docker`                  |
 | `make tags`                                      | List all tags available in the site playbook    |
+
+# Yakuake preferences
+
+The `yakuake` role installs and configures:
+
+- Tabs Only skin (including its image assets).
+- Top-left alignment on screen 1, rather than following the mouse.
+- 90% screen width and 71% height.
+- The existing semicolon open/retract shortcut.
+- The Quake Konsole profile with a distinct Shift+Enter sequence (`ESC [13;2u`).
+- Bash Readline support for Shift+Enter to insert a newline without executing.
+  Applications with their own input editor must support that sequence themselves.
+
+```shell
+# Install Yakuake and restore these preferences:
+ansible-playbook site.yml -K --tags yakuake
+# Restore just the preferences, without sudo/package installation:
+ansible-playbook site.yml --tags yakuake_config
+```
+
+Screen, alignment and dimensions can be overridden with the `yakuake_screen`,
+`yakuake_position`, `yakuake_width` and `yakuake_height` role defaults. Screen 0
+follows the mouse; screen 1 selects the first screen. Position 0 is left-aligned.
+
+The role intentionally does **not** restart Yakuake or close terminal sessions.
+For an already-running instance, quit/relaunch it when your terminals are safe to
+close. To apply without restarting, use Configure Yakuake's Window settings to
+select screen 1 and move Position fully left, then Apply. If Shift+Enter is not
+active in an existing terminal, use Edit Current Profile → Keyboard, select
+**Default + Shift+Enter newline**, and Apply. Existing Bash shells can reload
+Readline with `bind -f ~/.inputrc`.
+
+The bundled Tabs Only skin is by B.V. (`bobartmail@gmail.com`), as credited in
+its original `title.skin`; it is a third-party asset, not part of this project's
+MIT-licensed code. No separate license was present in the installed skin.
 
 # Tags
 

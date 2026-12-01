@@ -5,3 +5,71 @@
     name: yakuake
     state: present
     update_cache: true
+
+# Do not restart Yakuake: doing so would terminate active terminal sessions.
+- name: Yakuake Terminal - configure user preferences
+  become: false
+  tags: [yakuake_config]
+  block:
+    - name: Create Yakuake configuration directories
+      ansible.builtin.file:
+        path: "{{ yakuake_home }}/{{ item }}"
+        state: directory
+        mode: "{{ '0700' if item == '.config' else '0755' }}"
+      loop:
+        - .config
+        - .local/share/konsole
+        - .local/share/yakuake/kns_skins
+
+    - name: Install Tabs Only skin including its images
+      ansible.builtin.copy:
+        src: tabsonly
+        dest: "{{ yakuake_home }}/.local/share/yakuake/kns_skins/"
+        mode: '0644'
+        directory_mode: '0755'
+
+    - name: Install Konsole profile and Shift Enter keyboard mapping
+      ansible.builtin.copy:
+        src: "{{ item }}"
+        dest: "{{ yakuake_home }}/.local/share/konsole/{{ item }}"
+        mode: '0644'
+      loop:
+        - Quake.profile
+        - shift-enter.keytab
+
+    - name: Configure Yakuake without replacing unrelated preferences
+      community.general.ini_file:
+        path: "{{ yakuake_home }}/.config/yakuakerc"
+        section: "{{ item.section }}"
+        option: "{{ item.option }}"
+        value: "{{ item.value }}"
+        no_extra_spaces: true
+        mode: '0600'
+      loop:
+        - { section: Appearance, option: Skin, value: tabsonly }
+        - { section: Appearance, option: SkinInstalledWithKns, value: 'true' }
+        - { section: Desktop Entry, option: DefaultProfile, value: Quake.profile }
+        - { section: Dialogs, option: FirstRun, value: 'false' }
+        - { section: Shortcuts, option: toggle-window-state, value: ';\s' }
+        - { section: Window, option: Screen, value: '{{ yakuake_screen }}' }
+        - { section: Window, option: Position, value: '{{ yakuake_position }}' }
+        - { section: Window, option: Width, value: '{{ yakuake_width }}' }
+        - { section: Window, option: Height, value: '{{ yakuake_height }}' }
+
+    - name: Create Readline configuration with distribution defaults if absent
+      ansible.builtin.copy:
+        dest: "{{ yakuake_home }}/.inputrc"
+        content: "$include /etc/inputrc\n"
+        force: false
+        mode: '0644'
+
+    - name: Bind Shift Enter to insert a newline in Bash without executing
+      ansible.builtin.blockinfile:
+        path: "{{ yakuake_home }}/.inputrc"
+        marker: '# {mark} ANSIBLE YAKUAKE SHIFT ENTER'
+        mode: '0644'
+        block: |
+          $if Bash
+          # Quote the newline so Readline inserts it instead of accepting input.
+          "\e[13;2u": "\C-v\C-j"
+          $endif

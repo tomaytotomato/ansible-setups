@@ -19,41 +19,33 @@
     state: directory
     mode: '0755'
 
-# apt-key is deprecated and gone from newer apt releases. Fetch the
-# armoured key straight into the keyring directory instead; apt reads
-# .asc keys as they are.
-- name: Add Docker's official GPG key
+# apt-key is deprecated and apt_repository is deprecated in ansible-core
+# (removed in 2.25). deb822_repository writes
+# /etc/apt/sources.list.d/docker.sources and fetches the key to
+# /etc/apt/keyrings/docker.asc, scoped to this repo via Signed-By.
+- name: Add Docker APT repository (deb822)
   become: true
-  ansible.builtin.get_url:
-    url: https://download.docker.com/linux/ubuntu/gpg
-    dest: /etc/apt/keyrings/docker.asc
-    mode: '0644'
+  ansible.builtin.deb822_repository:
+    name: docker
+    types: [deb]
+    architectures: "{{ [arch_mapping[ansible_architecture] | default(ansible_architecture)] }}"
+    uris: https://download.docker.com/linux/ubuntu
+    signed_by: https://download.docker.com/linux/ubuntu/gpg
+    suites: "{{ [ansible_lsb.codename] }}"
+    components: [stable]
 
-# Earlier runs used apt_key, which wrote a binary keyring at docker.gpg
-# and a repo line pointing at it. Two lines for the same repo with
-# different signed-by values make apt refuse to update, so remove both.
-- name: Remove repo line that used the apt_key keyring
-  become: true
-  ansible.builtin.lineinfile:
-    path: /etc/apt/sources.list.d/docker.list
-    regexp: 'signed-by=/etc/apt/keyrings/docker\.gpg'
-    state: absent
-
-- name: Remove keyring written by apt_key
+# Earlier runs wrote a one-line docker.list (via apt_repository) and a
+# binary keyring at docker.gpg (via apt_key). A .list and a .sources for
+# the same repo with different Signed-By values make apt refuse to
+# update, so remove the legacy files.
+- name: Remove legacy Docker repo files
   become: true
   ansible.builtin.file:
-    path: /etc/apt/keyrings/docker.gpg
+    path: "{{ item }}"
     state: absent
-
-- name: Add Docker repository
-  become: true
-  ansible.builtin.apt_repository:
-    repo: >-
-      deb [arch={{ arch_mapping[ansible_architecture] | default(ansible_architecture) }}
-      signed-by=/etc/apt/keyrings/docker.asc]
-      https://download.docker.com/linux/ubuntu {{ ansible_lsb.codename }} stable
-    filename: docker
-    state: present
+  loop:
+    - /etc/apt/sources.list.d/docker.list
+    - /etc/apt/keyrings/docker.gpg
 
 - name: Install Docker and related packages
   become: true

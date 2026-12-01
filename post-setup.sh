@@ -8,6 +8,10 @@ else
   echo "hblock not installed; skipping"
 fi
 
+echo "==> Removing Ansible sudoers configuration"
+sudo rm -f /etc/sudoers.d/ansible-nopasswd
+echo "Done. Passwordless sudo has been removed."
+
 if ! command -v brew >/dev/null 2>&1 && [ ! -x /home/linuxbrew/.linuxbrew/bin/brew ]; then
   echo "==> Installing LinuxBrew"
   /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"

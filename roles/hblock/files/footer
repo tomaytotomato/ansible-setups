@@ -183759,7 +183759,6 @@
 0.0.0.0 w7.web.whatsapp.com
 0.0.0.0 w8.web.whatsapp.com
 0.0.0.0 w9.web.whatsapp.com
-0.0.0.0 web.whatsapp.com
 0.0.0.0 whatsapp-cdn-shv-01-arn2.fbcdn.net
 0.0.0.0 whatsapp-cdn-shv-01-atl1.fbcdn.net
 0.0.0.0 whatsapp-cdn-shv-01-bom1.fbcdn.net
@@ -183786,9 +183785,7 @@
 0.0.0.0 whatsapp-cdn-shv-01-sjc2.fbcdn.net
 0.0.0.0 whatsapp-cdn-shv-01-vie1.fbcdn.net
 0.0.0.0 whatsapp-cdn-shv-02-sin6.fbcdn.net
-0.0.0.0 whatsapp.com
 0.0.0.0 www-cdn.whatsapp.net
-0.0.0.0 www.whatsapp.com
 0.0.0.0 wwwl.whatsapp.com
 
 # Twitter
@@ -184258,18 +184255,14 @@
 0.0.0.0 gql.reddit.com
 0.0.0.0 hw.reddit.com
 0.0.0.0 i.redd.it
-0.0.0.0 i.reddit.com
 0.0.0.0 i.redditmedia.com
 0.0.0.0 i.reddituploads.com
 0.0.0.0 it.reddit.com
-0.0.0.0 m.reddit.com
 0.0.0.0 meta-api.reddit.com
 0.0.0.0 mod.reddit.com
-0.0.0.0 new.reddit.com
 0.0.0.0 np.reddit.com
 0.0.0.0 nsfw.reddit.com
 0.0.0.0 oauth.reddit.com
-0.0.0.0 old.reddit.com
 0.0.0.0 oops.redditmedia.com
 0.0.0.0 out.reddit.com
 0.0.0.0 pixel.redditmedia.com
@@ -184279,7 +184272,6 @@
 0.0.0.0 reddit-stream.com
 0.0.0.0 reddit-uploaded-media.s3-accelerate.amazonaws.com
 0.0.0.0 reddit-uploaded-video.s3-accelerate.amazonaws.com
-0.0.0.0 reddit.com
 0.0.0.0 reddit.map.fastly.net
 0.0.0.0 redditama.reddit.com
 0.0.0.0 redditblog.com
@@ -184299,7 +184291,6 @@
 0.0.0.0 wh.reddit.com
 0.0.0.0 www.np.reddit.com
 0.0.0.0 www.reddit-stream.com
-0.0.0.0 www.reddit.com
 0.0.0.0 www.redditblog.com
 0.0.0.0 www.redditgifts.com
 0.0.0.0 www.redditinc.com
