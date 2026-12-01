@@ -99,5 +99,11 @@
 - name: Copy Bash-It custom aliases into place
   ansible.builtin.copy:
     src: custom.aliases.bash
-    dest: "~/.bash_it/aliases/"
+    dest: "{{ user_home }}/.bash_it/aliases/custom.aliases.bash"
+    mode: '0644'
+
+- name: Install lambda prompt fix-ups into bash-it custom dir
+  ansible.builtin.copy:
+    src: lambda-prompt.bash
+    dest: "{{ user_home }}/.bash_it/custom/lambda-prompt.bash"
     mode: '0644'

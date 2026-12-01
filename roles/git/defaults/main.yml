@@ -11,3 +11,9 @@ linux_git_packages:
 linux_git_gui_packages:
   - git-gui
   - gitk
+
+# magicmonty/bash-git-prompt. Off by default: the prompt is owned by the
+# bash-it theme (see roles/bash, theme: lambda) and both fight over
+# PS1/PROMPT_COMMAND. When false, the clone is left alone but the .bashrc
+# block is removed.
+git_bash_git_prompt: false

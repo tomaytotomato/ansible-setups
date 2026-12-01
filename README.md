@@ -29,6 +29,28 @@ same way; see [Hermes Agent](#hermes-agent-optional) below.
 
 Text shell customization assumes you're using bash.
 
+## Bash prompt and aliases
+
+The `bash` role installs [bash-it](https://github.com/bash-it/bash-it) with the
+`lambda` theme (change `theme` in `roles/bash/defaults/main.yml`), plus:
+
+- bash-it alias packs: general, vim, git, maven, docker(-compose), curl, npm, apt, systemd.
+- `roles/bash/files/custom.aliases.bash` → extra Maven (`mcv`, `mcist`, `mdu`,
+  `mw`, `mtest`, ...), git (`glg`, `gundo`, `gamend`, `gsync`, `gbclean`, ...)
+  and general (`reload`, `path`, `ports`, `duh`, ...) aliases.
+- `roles/bash/files/lambda-prompt.bash` → makes lambda's `took Nms` show real
+  command duration and coexist with bash-it's prompt hooks.
+
+The git role's bash-git-prompt is off by default (`git_bash_git_prompt: false`)
+because it conflicts with the bash-it theme; set it to `true` to use it instead.
+
+```shell
+ansible-playbook site.yml -K --tags bash   # re-apply prompt and aliases
+alias | less                               # list everything available
+```
+
+GUI shell customization assumes you're using KDE on desktop Linux.
+
 GUI shell customization assumes you're using KDE on desktop Linux.
 
 # Onboarding

@@ -35,12 +35,14 @@
     repo: https://github.com/magicmonty/bash-git-prompt
     dest: ~/.bash-git-prompt
     version: master
+  when: git_bash_git_prompt | bool
 
-- name: Enable and customise bash-git-prompt
+- name: Enable/disable bash-git-prompt in .bashrc
   ansible.builtin.blockinfile:
     path: ~/.bashrc
     marker: "### {mark} Ansible managed: bash-git-prompt"
     block: "{{ lookup('file', 'bash-git-prompt.bashrc') }}"
+    state: "{{ 'present' if git_bash_git_prompt | bool else 'absent' }}"
 
 - name: Ensure ~/.config exists
   ansible.builtin.file:

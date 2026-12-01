@@ -1,7 +1,7 @@
 ---
 repository: https://github.com/bash-it/bash-it.git
 version: master
-theme: pure
+theme: lambda
 user: "{{ ansible_user_id }}"
 
 aliases:
@@ -13,6 +13,8 @@ aliases:
   - docker
   - curl
   - npm
+  - apt
+  - systemd
 
 plugins:
   # Removed: brew, ansible, progress — not present in current bash-it
